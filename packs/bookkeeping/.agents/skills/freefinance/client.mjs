@@ -208,7 +208,7 @@ export function pageLimit(value = MAX_API_PAGE_SIZE) {
 export function pageOffset(value = null) {
   if (value === null || value === undefined) return null;
   const normalized = Number(value);
-  if (!Number.isInteger(normalized) || normalized < 0) {
+  if (!Number.isSafeInteger(normalized) || normalized < 0) {
     throw new Error("API offset must be a non-negative integer.");
   }
   return String(normalized);
@@ -799,25 +799,43 @@ export function createClient({
     const content = [];
     let totalCount = null;
     let pages = 0;
+    let complete = false;
 
     while (pages < MAX_ALL_PAGES) {
       if (pages > 0) await sleep(PAGE_DELAY_MS);
       const page = await apiRequest(buildPath({ ...options, limit, offset }));
       pages += 1;
-      const entries = Array.isArray(page?.content) ? page.content : [];
-      content.push(...entries);
-      if (typeof page?.total_count === "number") totalCount = page.total_count;
-      offset += entries.length;
-      const exhausted =
-        entries.length < limit || (totalCount !== null && offset >= totalCount);
-      if (exhausted) break;
+      if (!Array.isArray(page?.content)) {
+        throw new Error("FreeFinance list response is missing its content array.");
+      }
+      if (page.total_count != null) {
+        if (!Number.isSafeInteger(page.total_count) || page.total_count < 0) {
+          throw new Error("FreeFinance returned an invalid total_count. Check the list again.");
+        }
+        if (totalCount !== null && totalCount !== page.total_count) {
+          throw new Error("The number of entries changed during the scan. Check the list again.");
+        }
+        totalCount = page.total_count;
+      }
+      content.push(...page.content);
+      offset += page.content.length;
+      if (page.content.length && totalCount !== null && offset > totalCount) {
+        throw new Error("FreeFinance returned more entries than total_count. Check the list again.");
+      }
+      // The total includes rows before --offset. Without it, only a short
+      // page proves we reached the end, even on the last allowed request.
+      complete = totalCount === null ? page.content.length < limit : offset >= totalCount;
+      if (complete || page.content.length === 0) break;
     }
 
+    // An empty result starting beyond row zero cannot reveal the exact total.
+    if (complete && (offset === 0 || content.length > 0)) totalCount ??= offset;
     return {
       content,
-      total_count: totalCount ?? content.length,
+      total_count: totalCount,
       pages,
-      complete: totalCount === null ? true : content.length >= totalCount,
+      complete,
+      next_offset: complete ? null : offset,
     };
   }
 
@@ -856,8 +874,11 @@ export function createClient({
     const fromProfile = await readProfileClientId();
     if (fromProfile) return { id: fromProfile, source: "profile" };
 
-    const clients = await apiRequest(clientsPath());
-    const visible = Array.isArray(clients?.content) ? clients.content : [];
+    const clients = await listAll(clientsPath, {});
+    if (!clients.complete) {
+      throw new Error("Could not check every FreeFinance client. Select a Mandant explicitly.");
+    }
+    const visible = clients.content;
     if (visible.length === 1) {
       return { id: numericClientId(visible[0].id), source: "auto" };
     }
@@ -942,6 +963,9 @@ export function createClient({
     if (existing.content.some((file) => file.file_name === fileName)) {
       throw new Error(`A staging file named '${fileName}' already exists.`);
     }
+    if (!existing.complete) {
+      throw new Error("Could not check the entire staging folder for duplicates. No file was uploaded.");
+    }
 
     const bytes = await fs.readFile(realPath);
     const multipart = buildStagingBody({
@@ -964,10 +988,7 @@ export function createClient({
     return { dry_run: false, ...plan, result };
   }
 
-  // `ok` is the whole report in one boolean: true only when the credentials
-  // minted a token and a Mandant came out of it, which is what every other
-  // command needs. A scheduled run reads it from the exit code, so a dead
-  // credential cannot be mistaken for a healthy one.
+  // A configured Mandant resolves locally. Only a resource read proves access.
   async function status(clientId) {
     const report = {
       ok: false,
@@ -1153,7 +1174,9 @@ Commands:
   status                            Masked identity and a token check (no secrets).
                                     Prints "ok": true and exits 0 only when the
                                     credentials work and a Mandant was resolved;
-                                    otherwise it prints the same report and exits 1
+                                    otherwise it prints the same report and exits 1.
+                                    Check token and client_id separately. A configured
+                                    Mandant still needs a resource read to prove access.
   clients                           List the clients (Mandanten) this user can see
   payment-accounts                  List payment accounts [--visible true|false]
   bank-statements                   List bank statement headers
@@ -1181,7 +1204,8 @@ Global options:
   --compact               Print JSON on one line
 
 List options:
-  --limit 1..500  --offset N  --sort <expr>  --all (walk every page, max ${MAX_ALL_PAGES})
+  --limit 1..500  --offset N  --sort <expr>  --all (up to ${MAX_ALL_PAGES} pages)
+  If --all returns complete: false, check next_offset before continuing.
 `;
 }
 

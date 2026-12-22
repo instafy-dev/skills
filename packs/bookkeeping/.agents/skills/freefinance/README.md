@@ -36,6 +36,17 @@ https://instafy.dev/studio?prompt=/skills%20import%20https://github.com/instafy-
 On another agent runtime, copy the folder to where that runtime looks for skills and set
 the environment variables named in `SKILL.md`.
 
+## Weekly checks and upgrades
+
+For a complete list, run the command with `--all` and check `complete`. Each call reads up
+to 20 pages. If `complete` is false, repeat with `--offset <next_offset>` while the offset
+advances. The API may omit the total, in which case `total_count` can be null. Report any
+incomplete scan. A confirmed staging upload also stops if its duplicate check cannot finish.
+
+An installed copy and an existing schedule keep their original files and prompt. Save any
+local edits before replacing a copy. When upgrading, also update the existing weekly check
+with the prompt in [Getting started](./SKILL.md#getting-started) and keep its chosen cadence.
+
 ## Develop
 
 ```sh
