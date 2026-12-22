@@ -5,6 +5,7 @@ import path from "node:path";
 import test, { after } from "node:test";
 
 import {
+  MAX_ALL_PAGES,
   MAX_API_PAGE_SIZE,
   MAX_STAGING_BYTES,
   accountsPath,
@@ -223,6 +224,7 @@ test("enforces the API page-size bounds", () => {
   assert.throws(() => stagingPath(CLIENT_ID, { limit: 501 }), /integer from 1 to 500/);
   assert.throws(() => stagingPath(CLIENT_ID, { limit: 0 }), /integer from 1 to 500/);
   assert.throws(() => stagingPath(CLIENT_ID, { offset: -1 }), /non-negative integer/);
+  assert.throws(() => stagingPath(CLIENT_ID, { offset: "9007199254740993" }), /non-negative integer/);
 });
 
 test("accepts only the supported staging file types", () => {
@@ -772,6 +774,109 @@ test("--all walks pages by total_count and merges content", async () => {
   );
 });
 
+test("the routing hints identify bookkeeping requests without claiming Austrian travel", async () => {
+  const skill = await fs.readFile(new URL("../SKILL.md", import.meta.url), "utf8");
+  const hints = skill.match(/^routing_keywords: (.+)$/m)[1].split(", ");
+  for (const phrase of ["freefinance", "bookkeeping", "bank transactions", "bank reconciliation", "offene rechnungen"]) {
+    assert.ok(hints.includes(phrase), phrase);
+  }
+  assert.ok(!hints.includes("austria"));
+  assert.match(skill, /^routing_exclusions: .*schema for invoices/m);
+});
+
+test("--all refuses a misleading total instead of declaring the scan complete", async () => {
+  for (const total of [-1, 0, 0.5, 1]) {
+    const fetch = fakeFetch((apiPath) =>
+      jsonResponse({ content: [{ n: 1 }], total_count: apiPath.endsWith("offset=0") ? 2 : total }),
+    );
+    const result = await runMain(["staging", "--client", CLIENT_ID, "--all"], { fetch });
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /Check the list again/);
+  }
+});
+
+test("one visible company on a partial first page never selects that Mandant automatically", async () => {
+  const fetch = fakeFetch((apiPath) => {
+    assert.match(apiPath, /^\/clients\?/);
+    const id = apiPath.endsWith("offset=0") ? 12345 : 67890;
+    return jsonResponse({ content: [{ id }], total_count: 2 });
+  });
+  const result = await runMain(["staging"], { fetch });
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /Several FreeFinance clients are visible/);
+  assert.equal(fetch.apiCalls().length, 2);
+});
+
+test("the weekly check scans every list and finds an OCR error after 500 staging files", async () => {
+  const skill = await fs.readFile(new URL("../SKILL.md", import.meta.url), "utf8");
+  const prompt = skill.match(/Schedule:[\s\S]*?```text\s+([\s\S]*?)```/)?.[1];
+  assert.ok(prompt, "Missing the weekly check prompt");
+  assert.match(prompt, /`bank-statements --since <date 14 days ago> --all`/);
+  assert.match(prompt, /`bank-statement-lines <statement uuid> --line-type NEW --all`/);
+  const staging = prompt.match(/`(staging\b[^`]*)`/)?.[1];
+  assert.ok(staging, "Missing the weekly staging check");
+  const fetch = fakeFetch((apiPath) => {
+    const offset = Number(new URL(`https://x${apiPath}`).searchParams.get("offset"));
+    const content = offset === 0
+      ? Array.from({ length: MAX_API_PAGE_SIZE }, () => ({ processing_state: "COMPLETE" }))
+      : [{ file_name: "example.pdf", processing_state: "ERROR" }];
+    return jsonResponse({ content, total_count: MAX_API_PAGE_SIZE + 1 });
+  });
+  const { code, stdout } = await runMain([...staging.split(" "), "--client", CLIENT_ID], { fetch });
+  assert.equal(code, 0);
+  const result = JSON.parse(stdout);
+  assert.equal(result.content.at(-1).processing_state, "ERROR");
+  assert.equal(result.complete, true);
+  assert.equal(result.next_offset, null);
+});
+
+test("--all returns a resumable partial result at the cap, even without a total", async () => {
+  for (const knownTotal of [false, true]) {
+    const end = MAX_ALL_PAGES + 3;
+    const fetch = fakeFetch((apiPath) => {
+      const offset = Number(new URL(`https://x${apiPath}`).searchParams.get("offset"));
+      return jsonResponse({
+        content: offset < end ? [{ n: offset }] : [],
+        total_count: knownTotal ? end : undefined,
+      });
+    });
+    const args = ["staging", "--client", CLIENT_ID, "--all", "--limit", "1", "--offset"];
+    const first = JSON.parse((await runMain([...args, "2"], { fetch })).stdout);
+    assert.equal(first.pages, MAX_ALL_PAGES);
+    assert.equal(first.complete, false);
+    assert.equal(first.total_count, knownTotal ? end : null);
+    assert.equal(first.next_offset, end - 1);
+    const last = JSON.parse((await runMain([...args, String(first.next_offset)], { fetch })).stdout);
+    assert.deepEqual(last.content, [{ n: end - 1 }]);
+    assert.equal(last.complete, true);
+    assert.equal(last.next_offset, null);
+    assert.equal(last.total_count, end);
+  }
+});
+
+test("--all follows a short page with more rows but stops if the offset stalls", async () => {
+  const fetch = fakeFetch((apiPath) =>
+    jsonResponse({ content: apiPath.endsWith("offset=0") ? [{ n: 1 }] : [], total_count: 2 }),
+  );
+  const { stdout } = await runMain(["staging", "--client", CLIENT_ID, "--all"], { fetch });
+  const result = JSON.parse(stdout);
+  assert.equal(result.pages, 2);
+  assert.equal(result.complete, false);
+  assert.equal(result.next_offset, 1);
+  assert.deepEqual(result.content, [{ n: 1 }]);
+});
+
+test("--all past the last row cannot infer the total from an empty page", async () => {
+  const fetch = fakeFetch(() => jsonResponse({ content: [] }));
+  const { stdout } = await runMain(
+    ["staging", "--client", CLIENT_ID, "--all", "--offset", "42"],
+    { fetch },
+  );
+  assert.deepEqual(JSON.parse(stdout), {
+    content: [], total_count: null, pages: 1, complete: true, next_offset: null,
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Mandant resolution
 // ---------------------------------------------------------------------------
@@ -982,6 +1087,20 @@ test("upload-staging refuses duplicates, oversized files, unsupported types and 
   assert.equal(fetch.calls.length, requestsSoFar, "no request after the duplicate check");
 });
 
+test("upload-staging refuses to write when the duplicate check is incomplete", async () => {
+  const { dir } = await writeFixture("receipt.pdf", Buffer.from("%PDF"));
+  for (const response of [{ content: [], total_count: 1 }, { total_count: 0 }]) {
+    const fetch = fakeFetch(() => jsonResponse(response));
+    const result = await runMain(
+      ["upload-staging", "--client", CLIENT_ID, "--file", "receipt.pdf", "--confirm"],
+      { fetch, cwd: dir },
+    );
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /entire staging folder|missing its content array/);
+    assert.deepEqual(fetch.apiCalls().map((call) => call.options.method), ["GET"]);
+  }
+});
+
 test("the API layer refuses every write except the staging upload", async () => {
   const fetch = fakeFetch(() => jsonResponse({}));
   const client = createClient({ env: fakeEnv(), fetch });
@@ -1109,6 +1228,26 @@ test("status exits 1 when the token works but no Mandant can be chosen", async (
   assert.equal(report.ok, false);
   assert.equal(report.token, "ok");
   assert.match(report.client_id, /not selected: Several FreeFinance clients/);
+});
+
+test("a working token can accompany a broken profile or denied resource access", async () => {
+  const cwd = await emptyDir();
+  const profile = path.join(cwd, "bookkeeping", "profile.json");
+  await fs.mkdir(path.dirname(profile));
+  const fetch = fakeFetch(() => jsonResponse({ message: "Permission denied" }, 403));
+  await fs.writeFile(profile, "{");
+  const broken = await runMain(["status"], { cwd, fetch });
+  assert.equal(broken.code, 1);
+  assert.equal(JSON.parse(broken.stdout).token, "ok");
+  assert.match(JSON.parse(broken.stdout).client_id, /profile.json is not valid JSON/);
+
+  await fs.writeFile(profile, JSON.stringify({ freefinance: { client_id: CLIENT_ID } }));
+  const selected = await runMain(["status"], { cwd, fetch });
+  assert.equal(selected.code, 0);
+  assert.equal(JSON.parse(selected.stdout).client_source, "profile");
+  const denied = await runMain(["bank-statements", "--limit", "5"], { cwd, fetch });
+  assert.equal(denied.code, 1);
+  assert.match(denied.stderr, /bank_statements failed \(403\): Permission denied/);
 });
 
 // ---------------------------------------------------------------------------

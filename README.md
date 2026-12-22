@@ -21,9 +21,13 @@ Rules:
 
 - Every pack folder is a valid Instafy workspace on its own: skills live under
   `.agents/skills/<skill>/` and nothing in a skill depends on files outside its folder.
-- `SKILL.md` carries frontmatter (`name`, `description`, optional `routing_keywords`) and,
-  when the skill needs onboarding, an H2 titled exactly `## Getting started` written as an
-  ordered checklist for the agent.
+- `SKILL.md` carries frontmatter (`name` and `description`) and, when the skill needs onboarding,
+  an H2 titled exactly `## Getting started` written as an ordered checklist for the agent.
+- Optional `routing_keywords` help the runtime suggest a skill. Prefer specific requests such
+  as `bank transactions` over a country or a generic word like `docs`. Optional
+  `routing_exclusions` mask phrases with a different meaning, for example
+  `routing_exclusions: [notion of, database migration]`. A separate mention of the tool
+  in the same request still counts. Older runtimes ignore this field.
 - Companion scripts prefer zero dependencies. When a skill does need packages, the runtime
   runs `npm install --omit=dev --ignore-scripts` inside the skill folder.
 - Secrets are referenced by their exact Project Secret name, with what they are and where to
@@ -74,6 +78,15 @@ Rules:
 | --- | --- | --- |
 | [bookkeeping](./packs/bookkeeping/) | freefinance (books-at planned) | Austrian small-business books with FreeFinance as the system of record |
 | [team](./packs/team/) | notion (slack, discord planned) | The tools a team talks and writes in, starting with Notion pages and databases |
+
+## Using a skill with an interactive artifact
+
+Both clients work from chat without a website. The **Installed** badge confirms local files.
+Use the setup checks for account access. For a dashboard, run the client in the workspace and
+choose which results to include for the intended audience. An editable site can present those
+values without embedding the client, the response body or any credentials. An action in a
+site can propose a change. Obtain explicit confirmation in chat for the exact dry run before
+using a write command.
 
 ## Install a skill or a pack
 

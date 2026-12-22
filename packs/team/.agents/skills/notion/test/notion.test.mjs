@@ -1054,3 +1054,11 @@ test("status names words saved in place of the token, without a request and with
   assert.equal(result.stdout.includes(words), false);
   assert.equal(result.stderr.includes(words), false);
 });
+
+test("routing keeps workspace requests distinct from generic documentation and software work", async () => {
+  const skill = await fs.readFile(new URL("../SKILL.md", import.meta.url), "utf8");
+  const hints = skill.match(/^routing_keywords: (.+)$/m)[1].split(", ");
+  for (const phrase of ["notion", "project notes", "team wiki"]) assert.ok(hints.includes(phrase), phrase);
+  for (const word of ["docs", "pages", "database"]) assert.ok(!hints.includes(word), word);
+  assert.match(skill, /^routing_exclusions: .*notion of/m);
+});
