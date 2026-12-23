@@ -165,6 +165,20 @@ function discard() {
 
 function connect(dialog) {
   const form = dialog.querySelector('form');
+  // The host can shrink the preview after a field gets focus. Scroll only
+  // this dialog, leaving the caret and the surrounding page alone.
+  function revealField() {
+    const field = document.activeElement;
+    if (!dialog.open || !form.contains(field) || !field.matches('input,select')) return;
+    const panel = dialog.getBoundingClientRect();
+    const box = field.getBoundingClientRect();
+    if (box.top >= panel.top + dialog.clientTop && box.bottom <= panel.bottom - dialog.clientTop) return;
+    const label = field.closest('label')?.getBoundingClientRect();
+    const target = label?.height <= dialog.clientHeight ? label : box;
+    dialog.scrollTop += (target.top + target.bottom - panel.top - panel.bottom) / 2;
+  }
+  form.addEventListener('focusin', revealField);
+  new ResizeObserver(revealField).observe(dialog);
   const values = () => Object.fromEntries([...new FormData(form)].map(([key, value]) =>
     [key, key === 'up' ? value : Number(value)]));
   form.oninput = () => {
