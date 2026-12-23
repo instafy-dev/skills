@@ -10,12 +10,21 @@ platform-neutral: it declares what the skill needs, asks, writes and schedules, 
 agent runtime that installs it turns those declarations into its own secret and schedule
 mechanisms.
 
+## Editable team brief
+
+Follow the [private dashboard runbook](./DASHBOARD.md) to set up a page, share a
+checklist and updates with two viewers, and verify one owner-reviewed append.
+The website can run separately from the chat commands.
+
 ## Files
 
 | File | Purpose |
 | --- | --- |
 | `SKILL.md` | What the agent reads: conventions, commands, the Getting started declarations |
 | `notion.mjs` | Zero-dependency Node 24 command line client (`node notion.mjs --help`) |
+| `dashboard.mjs` | Owner commands for initialization, sync and exact proposal review |
+| `dashboard/` | Editable site template with a single local proposal action |
+| `test/dashboard.test.mjs` | Projection, conflict, revocation and write verification tests |
 | `test/notion.test.mjs` | `node --test` suite with a fake fetch, no network |
 | `package.json` | `npm test` only; there are no dependencies to install |
 

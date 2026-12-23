@@ -1,0 +1,156 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+import { dashboard } from "../dashboard.mjs";
+import { createClient } from "../notion.mjs";
+
+const page = "410c0076-8119-47ed-b273-09a450ed3f91";
+const note = "Invitations sent";
+const block = (type, text) => ({
+  type, id: randomUUID(), [type]: { rich_text: [{ type: "text", plain_text: text }] }
+});
+
+async function setup(t) {
+  const root = fs.mkdtempSync(join(os.tmpdir(), "brief-"));
+  t.after(() => fs.rmSync(root, { force: true, recursive: true }));
+  const files = join(root, "brief/data/records");
+  const board = () => JSON.parse(fs.readFileSync(join(files, "board.json")));
+  const state = {
+    writes: [], version: "2026-11-18T12:00:00Z",
+    rows: [
+      block("to_do", "Board: Send invites"), block("paragraph", "Update: Agenda ready"),
+      block("heading_1", "Board: hidden title"), block("paragraph", "hidden notes"),
+      { type: "paragraph", paragraph: { rich_text: [{ type: "mention", plain_text: "Update: hidden person" }] } },
+      { type: "to_do", to_do: { rich_text: [{ type: "text", plain_text: "Board: hidden link", href: "hidden" }] } }
+    ],
+  };
+  const client = createClient({
+    env: { NOTION_API_KEY: "test-secret" }, sleep: async () => {},
+    fetch: async (url, init) => {
+      assert.equal(init.headers.Authorization, "Bearer test-secret");
+      if (state.error) return Response.json({ message: "hidden provider detail" }, { status: state.error });
+      if (new URL(url).pathname === "/v1/pages/" + page) {
+        return Response.json({ id: page, last_edited_time: state.version, properties: { title: "hidden" } });
+      }
+      assert.equal(new URL(url).pathname, "/v1/blocks/" + page + "/children");
+      if (init.method === "PATCH") {
+        const { children } = JSON.parse(init.body);
+        state.writes.push(children);
+        if (state.offline) throw new Error("transport lost");
+        const added = block("paragraph", children[0].paragraph.rich_text[0].text.content);
+        if (!state.lag) state.rows.push(added);
+        return Response.json({ results: [added] });
+      }
+      return Response.json({ results: state.rows, has_more: !!state.incomplete });
+    },
+  });
+  const run = (cmd, ...args) => dashboard([cmd, "brief", page, ...args], { root, client });
+  const review = (...args) => run("review", ...args);
+  const propose = (value = note, cid = "clm_brief:" + randomUUID() + "_note_brief") => {
+    const params = { note: value, revision: board().revision };
+    const record = { cid, value, prov: { intent: { name: "propose", params } } };
+    fs.writeFileSync(join(files, "propose.json"), JSON.stringify({ records: [record] }));
+    return cid;
+  };
+  await dashboard(["init", "brief"], { root });
+  await run("sync");
+  return { root, files, board, state, run, review, propose, client };
+}
+
+test("project only selected top-level text and leave edited files alone", async t => {
+  const { root, board, run } = await setup(t);
+  assert.deepEqual(board().tasks, [{ text: "Send invites", done: false }]);
+  assert.deepEqual(board().updates, ["Agenda ready"]);
+  assert.doesNotMatch(JSON.stringify(board()), new RegExp("hidden|secret|" + page));
+  const html = join(root, "brief/index.html");
+  fs.writeFileSync(html, "custom");
+  await assert.rejects(dashboard(["init", "brief"], { root }), /EEXIST/);
+  await run("sync");
+  assert.equal(fs.readFileSync(html, "utf8"), "custom");
+});
+
+test("approval binds the exact safe paragraph to a single proposal and verifies the returned id", async t => {
+  const { state, review, board, propose } = await setup(t);
+  const cid = propose();
+  const { plans: [plan] } = await review();
+  assert.equal(plan.page, page);
+  assert.equal(plan.request.method, "PATCH");
+  assert.doesNotMatch(JSON.stringify(plan), /test-secret/);
+  assert.equal(state.writes.length, 0);
+  propose("Something different", cid);
+  await assert.rejects(review("--confirm", plan.key), /No matching/);
+  propose(note, cid);
+  const result = await review("--confirm", plan.key);
+  assert.equal(board().decisions[cid], "verified");
+  assert.equal(result.block, state.rows.at(-1).id);
+  assert.equal(board().updates.at(-1), note);
+  await assert.rejects(review("--confirm", plan.key), /No matching/);
+  assert.deepEqual(state.writes, [plan.request.body.children]);
+});
+
+test("denial and changed pages cannot be approved by reusing an old key", async t => {
+  const { propose, review, board, state, root, client } = await setup(t);
+  const cid = propose();
+  const { plans: [plan] } = await review();
+  await review("--decline", plan.key);
+  assert.equal(board().decisions[cid], "declined");
+  await assert.rejects(review("--confirm", plan.key), /No matching/);
+  propose();
+  const { plans: [next] } = await review();
+  state.version = "2026-11-18T12:01:00Z";
+  await assert.rejects(review("--confirm", next.key), /Board changed/);
+  await assert.rejects(review("--confirm", next.key), /No matching/);
+  await assert.rejects(dashboard(["review", "brief", randomUUID()], { root, client }), /Different page/);
+  assert.equal(state.writes.length, 0);
+});
+
+test("failed, partial or revoked reads clear the projection without leaking provider details", async t => {
+  const { root, run, board, state } = await setup(t);
+  for (const status of [401, 403, 404, 500]) {
+    state.error = status;
+    await assert.rejects(run("sync"), e => e.message.endsWith("HTTP " + status) && !/hidden/.test(e.message));
+    assert.equal(board().revision, undefined);
+  }
+  state.error = 0;
+  state.incomplete = true;
+  await assert.rejects(run("sync"), /100-block/);
+  const client = createClient({ env: {}, fetch: () => assert.fail("request without setup") });
+  await assert.rejects(dashboard(["sync", "brief", page], { root, client }), /NOTION_API_KEY/);
+  assert.equal(board().tasks, undefined);
+});
+
+for (const mode of ["offline", "lag"]) {
+  test("uncertain writes are never retried, even when the page revision stays unchanged · " + mode, async t => {
+    const { propose, review, state, run, board } = await setup(t);
+    const cid = propose();
+    const { plans: [plan] } = await review();
+    state[mode] = true;
+    await assert.rejects(review("--confirm", plan.key), /unverified/);
+    await run("sync");
+    assert.equal(board().decisions[cid], "unverified");
+    await assert.rejects(review("--confirm", plan.key), /No matching/);
+    assert.equal(state.writes.length, 1);
+  });
+}
+
+test("untrusted records, concurrent decisions and links cannot redirect a write", async t => {
+  const { root, propose, review, files, state } = await setup(t);
+  for (const input of ["", "  ", "one\n# other block", "a".repeat(241), "word\u202Etest"]) {
+    propose(input);
+    assert.deepEqual((await review()).plans, []);
+  }
+  await assert.rejects(dashboard(["init", "../escape"], { root }), /relative/);
+  fs.symlinkSync(root, join(root, "link"));
+  await assert.rejects(dashboard(["init", "link/new"], { root }), /symlinks/);
+  propose();
+  const { plans: [plan] } = await review();
+  const results = await Promise.allSettled([review("--confirm", plan.key), review("--confirm", plan.key)]);
+  assert.equal(results.filter(r => r.status === "fulfilled").length, 1);
+  assert.equal(state.writes.length, 1);
+  fs.unlinkSync(join(files, "propose.json"));
+  fs.symlinkSync(join(files, "board.json"), join(files, "propose.json"));
+  await assert.rejects(review(), /regular/);
+});
