@@ -1,5 +1,9 @@
 import zlib from 'node:zlib';
-import { Matrix4, Quaternion, Vector3 } from 'three';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { modules } from './dependencies.mjs';
+
+const { Matrix4, Quaternion, Vector3 } = await import(pathToFileURL(path.join(modules, 'three/build/three.module.js')));
 
 const MiB = 1024 * 1024;
 export const limits = Object.freeze({ room: 20 * MiB, model: 12 * MiB });

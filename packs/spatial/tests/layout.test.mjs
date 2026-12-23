@@ -1,4 +1,6 @@
 import { test } from 'node:test';
+import { createHash } from 'node:crypto';
+import { modules } from '../.agents/skills/instafy-spatial/lib/dependencies.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -82,4 +84,22 @@ test('bounded layouts, selected IDs, stable revision and regular files only', t 
   fs.renameSync(path.join(dir, 'assets'), path.join(dir, 'old'));
   fs.symlinkSync('old', path.join(dir, 'assets'));
   assert.throws(() => load(dir), /local assets/);
+});
+
+test('restored skill uses the machine cache without writing dependencies to the workspace', t => {
+  const { dir } = workspace(t);
+  const home = path.resolve(dir, '../..');
+  const copy = path.join(home, 'space', '.agents', 'skills', 'instafy-spatial');
+  fs.cpSync(path.dirname(cli), copy, {
+    recursive: true, filter: source => path.basename(source) !== 'node_modules'
+  });
+  const digest = createHash('sha256').update(fs.readFileSync(path.join(copy, 'package-lock.json'))).digest('hex');
+  const cached = path.join(home, '.cache', 'instafy-spatial', digest);
+  fs.mkdirSync(cached, { recursive: true });
+  fs.symlinkSync(modules, path.join(cached, 'node_modules'), 'junction');
+  const created = execFileSync(process.execPath, [path.join(copy, 'spatial.mjs'), 'create', dir], {
+    env: { ...process.env, HOME: home, USERPROFILE: home, PATH: '' }
+  });
+  assert.equal(JSON.parse(created).revision, 0);
+  assert.equal(fs.existsSync(path.join(copy, 'node_modules')), false);
 });

@@ -31,7 +31,7 @@ A regular point cloud, video or photo needs reconstruction before import. Room s
 
 ## Development
 
-Use Node 22.15+ with npm. From this pack directory run
+Use Node 22.15+ with npm. The CLI caches the renderer outside the space by lockfile digest. For a local checkout, you can install the dependencies in the skill instead. From this pack directory run
 
 ```sh
 skill=.agents/skills/instafy-spatial

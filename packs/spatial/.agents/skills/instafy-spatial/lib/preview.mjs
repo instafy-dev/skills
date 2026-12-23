@@ -1,10 +1,9 @@
 import http from 'node:http';
 import path from 'node:path';
 import os from 'node:os';
-import { fileURLToPath } from 'node:url';
+import { modules } from './dependencies.mjs';
 import { limits, load, readFile, update, viewerFiles } from './layout.mjs';
 
-const modules = fileURLToPath(new URL('../node_modules/', import.meta.url));
 const vendors = new Map([
   ['/vendor/spark.module.js', '@sparkjsdev/spark/dist/spark.module.min.js'],
   ['/vendor/three/three.module.js', 'three/build/three.module.js'],

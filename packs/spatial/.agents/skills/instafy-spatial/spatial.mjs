@@ -2,8 +2,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
 
 const commands = {
   create: 0, room: 1, add: 1, move: 1, replace: 2, select: 1,
@@ -40,20 +38,8 @@ function parse(argv) {
   return { command, dir: path.resolve(root), args: positionals, options: values };
 }
 
-// Restoring a workspace can bring back the lockfile without node_modules.
-// Prepare only these two pinned packages inside the skill, never in the site.
-function dependencies() {
-  const cwd = fileURLToPath(new URL('.', import.meta.url));
-  if (['three/build/three.module.js', '@sparkjsdev/spark/dist/spark.module.min.js']
-    .every(file => fs.existsSync(path.join(cwd, 'node_modules', file)))) return;
-  execFileSync('npm', ['ci','--omit=dev','--ignore-scripts','--no-fund','--no-audit'], {
-    cwd, stdio: ['ignore', 'ignore', 'inherit'], timeout: 120000
-  });
-}
-
 async function run() {
   const { command, dir, args: [first, second], options } = parse(process.argv.slice(2));
-  dependencies();
   const { create, load, update, readFile, limits } = await import('./lib/layout.mjs');
   const file = (name, kind) => ({ name: path.basename(name), bytes: readFile(name, limits[kind]) });
   if (command === 'serve') {
