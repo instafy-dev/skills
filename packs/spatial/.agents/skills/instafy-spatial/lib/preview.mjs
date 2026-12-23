@@ -1,17 +1,8 @@
 import http from 'node:http';
 import path from 'node:path';
 import os from 'node:os';
-import { modules } from './dependencies.mjs';
+import { modules, vendors } from './dependencies.mjs';
 import { limits, load, readFile, update, viewerFiles } from './layout.mjs';
-
-const vendors = new Map([
-  ['/vendor/spark.module.js', '@sparkjsdev/spark/dist/spark.module.min.js'],
-  ['/vendor/three/three.module.js', 'three/build/three.module.js'],
-  ['/vendor/three/three.core.js', 'three/build/three.core.js'],
-  ...['controls/OrbitControls', 'loaders/GLTFLoader', 'postprocessing/Pass',
-      'utils/BufferGeometryUtils', 'utils/SkeletonUtils'].map(name =>
-    ['/vendor/addons/' + name + '.js', 'three/examples/jsm/' + name + '.js'])
-]);
 
 // Only loopback and the private preview registered by the CLI for this port.
 // The preview broker checks membership. There is no public serving mode.
