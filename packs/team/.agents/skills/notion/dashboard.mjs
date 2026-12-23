@@ -1,10 +1,13 @@
 // Trusted owner command. Never load code, secrets or a destination from the site.
 import { createHash, randomUUID } from "node:crypto";
-import { constants, copyFileSync, lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  constants, copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync,
+  rmdirSync, rmSync, unlinkSync, writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { createClient, notionId } from "./notion.mjs";
-import template from "./dashboard/bound.json" with { type: "json" };
 
+const template = JSON.parse(regularBytes(join(directory(import.meta.dirname, "dashboard"), "bound.json")));
 const digest = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const fields = template.intents.propose.params.properties;
 const valid = (value, field) => typeof value === "string" &&
@@ -21,23 +24,62 @@ function directory(root, path, create = false) {
   return dir;
 }
 
+function regularBytes(file, stat = lstatSync(file)) {
+  if (!stat.isFile() || stat.nlink !== 1) throw new Error("Expected a regular, unlinked file.");
+  return readFileSync(file);
+}
+
 function read(file, fallback) {
   const stat = lstatSync(file, { throwIfNoEntry: false });
-  if (!stat) return fallback;
-  if (!stat.isFile() || stat.nlink !== 1) throw new Error("Expected a regular, unlinked file.");
-  return JSON.parse(readFileSync(file, "utf8"));
+  return stat ? JSON.parse(regularBytes(file, stat)) : fallback;
+}
+
+function publish(stage, dir) {
+  // POSIX rename can replace an empty folder. Reserve it exclusively after all copies succeed.
+  mkdirSync(dir, { mode: 0o700 });
+  if (process.platform === "win32") {
+    rmdirSync(dir); // Windows requires an absent destination.
+    return renameSync(stage, dir);
+  }
+  try {
+    renameSync(stage, dir);
+  } catch (error) {
+    try { rmdirSync(dir); } // Never remove anything another writer added to the reservation.
+    catch (cleanup) {
+      if (cleanup.code !== "ENOTEMPTY" && cleanup.code !== "ENOENT") throw cleanup;
+    }
+    throw error;
+  }
 }
 
 function init(root, site) {
   const parts = site.split("/");
   const name = parts.pop();
   if (!/^[\w-]+$/.test(name)) throw new Error("Choose a new site folder.");
-  const dir = join(parts.length ? directory(root, parts.join("/"), true) : root, name);
-  mkdirSync(dir, { mode: 0o700 }); // Refuse to replace an edited site.
-  directory(dir, "handlers", true);
-  directory(dir, "data/records", true);
-  for (const file of ["index.html", "board.css", "board.js", "bound.json", "handlers/propose.mjs"]) {
-    copyFileSync(new URL("./dashboard/" + file, import.meta.url), join(dir, file), constants.COPYFILE_EXCL);
+  const parent = parts.length ? directory(root, parts.join("/"), true) : root;
+  const dir = join(parent, name);
+  const source = directory(import.meta.dirname, "dashboard");
+  directory(source, "handlers");
+  const files = ["index.html", "board.css", "board.js", "bound.json", "handlers/propose.mjs"];
+  const inputs = files.map(file => ({ file, bytes: regularBytes(join(source, file)) }));
+  const stage = mkdtempSync(join(parent, ".brief-"));
+  try {
+    directory(stage, "handlers", true);
+    directory(stage, "data/records", true);
+    for (const file of files) {
+      copyFileSync(join(source, file), join(stage, file), constants.COPYFILE_EXCL);
+    }
+    directory(import.meta.dirname, "dashboard/handlers");
+    directory(stage, "handlers");
+    for (const { file, bytes } of inputs) {
+      if (!regularBytes(join(source, file)).equals(bytes) || !regularBytes(join(stage, file)).equals(bytes)) {
+        throw new Error("Copy failed verification: " + file);
+      }
+    }
+    publish(stage, dir);
+  } catch (error) {
+    rmSync(stage, { recursive: true, force: true });
+    throw error;
   }
   return { initialized: site };
 }

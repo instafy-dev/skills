@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import os from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { dashboard } from "../dashboard.mjs";
@@ -65,16 +67,100 @@ async function setup(t) {
   return { root, files, board, state, run, review, propose, client };
 }
 
+async function templateFixture(t) {
+  const root = fs.mkdtempSync(join(os.tmpdir(), "brief-"));
+  t.after(() => fs.rmSync(root, { force: true, recursive: true }));
+  const skill = join(root, "skill");
+  fs.mkdirSync(skill);
+  for (const name of ["dashboard", "dashboard.mjs", "notion.mjs"]) {
+    fs.cpSync(new URL("../" + name, import.meta.url), join(skill, name), { recursive: true });
+  }
+  const { dashboard: local } = await import(pathToFileURL(join(skill, "dashboard.mjs")));
+  const init = () => local(["init", "sites/brief"], { root });
+  return { init, template: join(skill, "dashboard"), sites: join(root, "sites") };
+}
+
+test("a missing template file leaves no partial site and retry copies every byte", async t => {
+  const { init, template, sites } = await templateFixture(t);
+  const css = join(template, "board.css");
+  fs.unlinkSync(css);
+  await assert.rejects(init(), { code: "ENOENT" });
+  assert.deepEqual(fs.readdirSync(sites), []);
+
+  fs.writeFileSync(css, Buffer.from([0, 255, 13, 10, 128]));
+  assert.deepEqual(await init(), { initialized: "sites/brief" });
+  assert.deepEqual(fs.readdirSync(sites), ["brief"]);
+  for (const file of fs.readdirSync(template, { recursive: true })) {
+    const source = join(template, file);
+    if (fs.statSync(source).isFile()) {
+      assert.deepEqual(fs.readFileSync(join(sites, "brief", file)), fs.readFileSync(source), file);
+    }
+  }
+});
+
+test("init rejects a link at the template root or its handlers directory", async t => {
+  for (const part of ["", "handlers"]) {
+    const { init, template, sites } = await templateFixture(t);
+    const folder = join(template, part);
+    fs.renameSync(folder, folder + "-other");
+    fs.symlinkSync(folder + "-other", folder, "dir");
+    await assert.rejects(init(), /without symlinks/);
+    assert.deepEqual(fs.readdirSync(sites), []);
+  }
+});
+
+// The first file is already staged. The second would agree with its changed source.
+for (const name of ["index.html", "board.css"]) {
+  test("init stops if the template changes while copying " + name, async t => {
+    const { init, template, sites } = await templateFixture(t);
+    const copy = fs.copyFileSync;
+    const hook = t.mock.method(fs, "copyFileSync", (...args) => {
+      copy(...args);
+      fs.writeFileSync(join(template, name), "changed");
+    }, { times: 1 });
+    syncBuiltinESMExports();
+    try {
+      await assert.rejects(init(), /verification/);
+    } finally {
+      hook.mock.restore();
+      syncBuiltinESMExports();
+    }
+    assert.deepEqual(fs.readdirSync(sites), []);
+    assert.deepEqual(await init(), { initialized: "sites/brief" });
+  });
+}
+
+test("init refuses an empty folder, a file or a link at the destination", async t => {
+  const root = fs.mkdtempSync(join(os.tmpdir(), "brief-"));
+  t.after(() => fs.rmSync(root, { force: true, recursive: true }));
+  fs.mkdirSync(join(root, "empty"));
+  fs.writeFileSync(join(root, "file"), "mine");
+  fs.symlinkSync("empty", join(root, "link"), "dir");
+  for (const name of ["empty", "file", "link"]) {
+    await assert.rejects(dashboard(["init", name], { root }), { code: "EEXIST" });
+  }
+  assert.deepEqual(fs.readdirSync(root).sort(), ["empty", "file", "link"]);
+  assert.deepEqual(fs.readdirSync(join(root, "empty")), []);
+  assert.equal(fs.readFileSync(join(root, "file"), "utf8"), "mine");
+  assert.equal(fs.readlinkSync(join(root, "link")), "empty");
+});
+
 test("project only selected top-level text and leave edited files alone", async t => {
   const { root, board, run } = await setup(t);
   assert.deepEqual(board().tasks, [{ text: "Send invites", done: false }]);
   assert.deepEqual(board().updates, ["Agenda ready"]);
   assert.doesNotMatch(JSON.stringify(board()), new RegExp("hidden|secret|" + page));
   const html = join(root, "brief/index.html");
+  const asset = join(root, "brief/notes.bin");
+  const bytes = Buffer.from([0, 255, 13, 10, 128]);
+  fs.writeFileSync(asset, bytes);
   fs.writeFileSync(html, "custom");
+  const previous = board();
   await assert.rejects(dashboard(["init", "brief"], { root }), /EEXIST/);
+  assert.deepEqual(board(), previous);
   await run("sync");
   assert.equal(fs.readFileSync(html, "utf8"), "custom");
+  assert.deepEqual(fs.readFileSync(asset), bytes);
 });
 
 test("approval binds the exact safe paragraph to a single proposal and verifies the returned id", async t => {
