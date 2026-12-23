@@ -10,6 +10,7 @@ const { intents } = JSON.parse(readFileSync(new URL("../dashboard/bound.json", i
 function element() {
   return {
     addEventListener(name, listener) { this[name] = listener; },
+    prepend(child) { this.firstChild = child; },
     replaceChildren(...children) { this.children = children; },
     setCustomValidity(message) { this.validationMessage = message; },
     setAttribute() {}, hasAttribute: () => false,
@@ -75,4 +76,11 @@ test("the board survives failed controls and records, then keeps only unsent dra
   assert.equal(note.value, "Still writing");
   assert.equal(form.elements.revision.value, "a");
   assert.equal(find("button").disabled, true);
+
+  // A stopped proposal stays stopped even if its original board revision returns.
+  bind.records = () => [{ cid: "one", value: "Agenda", prov: { intent: { name: "propose", params: { revision: "a" } } } }];
+  data.decisions.one = "stopped";
+  data.revision = "a";
+  await find("#refresh").click();
+  assert.equal(find("#proposals").children[0].firstChild.textContent, "Not sent · propose again");
 });

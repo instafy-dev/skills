@@ -124,6 +124,17 @@ ID and exact text to appear on a fresh read. Check for **verified**, one new par
 in Notion and **Added to Notion** in both profiles after **Reload board**. The binder
 shares proposals as they arrive. Owner decisions refresh on focus or reload.
 
+If Notion rate limits the append, the owner command waits and rereads the page before
+each retry. A changed, full or inaccessible board stops the retry. If you see
+**Not sent**, check access and room for one more block, sync and reload the board.
+Make a new proposal and review it again. The old approval key cannot be reused.
+
+The owner command records this decision as `stopped`. Older or customized boards may
+still show **Awaiting review** if the same revision returns. Follow the owner's
+decision. Sync preserves existing site files. To update the label, add
+`stopped: "Not sent · propose again"` to the proposal labels in your own `board.js`.
+Keep your edits and decision history intact.
+
 If the command reports **unverified**, inspect the page in Notion before any further
 action. Never automatically resubmit. An interrupted command can leave
 `data/records/owner.lock`. Only the owner should remove it, after checking the page and
