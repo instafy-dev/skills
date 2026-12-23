@@ -33,7 +33,7 @@ value in chat and never print one.
 
 | Name | Sensitive | What it is | Where the user gets it |
 | --- | --- | --- | --- |
-| `NOTION_API_KEY` | Yes | API token for an internal connection. The value starts with `ntn_`. Older screens may call it Access token, Installation access token or internal integration secret. | Open `app.notion.com/developers/connections`, choose your connection, then Configuration. Under Integration token, use Copy beside API token. The Client ID is a separate field. For a new connection, choose API token for one workspace. Enable Read content and Insert content, disable Update content and select No user information. See Getting started for the full setup. |
+| `NOTION_API_KEY` | Yes | API token for an internal connection. The value starts with `ntn_`. Older screens may call it Access token, Installation access token or internal integration secret. | Copy the API token from your connection's Configuration tab in the Notion developer portal. Open `app.notion.com/developers/connections`, choose your connection, then find API token under Integration token. The Client ID is a separate field. For a new connection, choose API token for one workspace. Enable Read content and Insert content, disable Update content and select No user information. See Getting started for the full setup. |
 
 The connection must be given access to each page or database it should see: in Notion,
 open the page, choose the `...` menu, then Connections, then `+ Add connection`. The

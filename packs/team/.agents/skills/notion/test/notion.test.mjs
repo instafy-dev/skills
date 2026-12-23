@@ -1066,6 +1066,18 @@ test("status names words saved in place of the token, without a request and with
   assert.equal(result.stderr.includes(words), false);
 });
 
+test("the setup card names the token and its location before any formatted instructions", async () => {
+  const skill = await fs.readFile(new URL("../SKILL.md", import.meta.url), "utf8");
+  const row = skill.split("\n").find(line => line.startsWith("| `NOTION_API_KEY` |"));
+  const [, , sensitive, what, where] = row.split("|").map(cell => cell.trim());
+  assert.equal(sensitive, "Yes");
+  assert.match(what, /^API token\b/);
+  const first = where.split(".")[0];
+  assert.match(first, /Configuration tab/);
+  assert.match(first, /API token/);
+  assert.doesNotMatch(first, /[`<>\[\]—]/);
+});
+
 test("routing keeps workspace requests distinct from generic documentation and software work", async () => {
   const skill = await fs.readFile(new URL("../SKILL.md", import.meta.url), "utf8");
   const hints = skill.match(/^routing_keywords: (.+)$/m)[1].split(", ");
