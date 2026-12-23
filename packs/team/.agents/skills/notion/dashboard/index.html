@@ -29,15 +29,17 @@
           <p role="alert">This board changed while you were writing. Check the latest updates before sending.</p>
           <button type="button">Use this draft on the updated board</button>
         </div>
-        <form data-instafy-action="propose" method="dialog">
+        <p id="form-state" role="status">Loading the proposal form…</p>
+        <form data-instafy-action="propose" method="dialog" hidden>
           <input type="hidden" name="revision">
           <div data-instafy-field="note">
-            <label>Proposed update<input type="text" name="note" required maxlength="240" placeholder="What changed?"></label>
+            <label>Proposed update<input type="text" name="note" required placeholder="What changed?"></label>
           </div>
           <button type="submit">Send for review</button>
           <output data-instafy-status></output>
         </form>
         <h2>Proposals</h2>
+        <p id="proposal-state" role="status">Loading proposals…</p>
         <ul id="proposals" aria-live="polite"></ul>
       </section>
     </div>

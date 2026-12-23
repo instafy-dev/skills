@@ -9,18 +9,19 @@ the owner reviews it and runs the matching connector command. Normal chat comman
 
 Use Node 24 and Instafy CLI 0.6.0 in Bash without connector credentials. Start at
 the root of a clean, trusted local checkout of
-[instafy-dev/skills](https://github.com/instafy-dev/skills) containing the commit below.
-Copy only the pinned skill into a new private directory. Keep the same shell for the
-owner commands. Stop if any step fails. Never reuse an existing board for this check.
+[instafy-dev/skills](https://github.com/instafy-dev/skills). Verify that the checked-out
+commit is the version approved for this check. Copy that exact skill into a new
+private directory. Keep the same shell for the owner commands. Stop if any step fails.
+Never reuse an existing board for this check.
 
 ```sh
-REV=a6de789433e6b2545b0adeb63d76193eb7406130
+REV=$(git rev-parse --verify HEAD)
 SKILL=.agents/skills/notion
 SITE=sites/brief
 WORK=$(mktemp -d "${HOME:?}/instafy-notion-qa.XXXXXXXX")
 (
   set -euo pipefail
-  git archive --prefix="$SKILL/" "$REV:packs/team/$SKILL" | tar -xf - -C "${WORK:?}"
+  git archive --prefix="$SKILL/" "${REV:?}:packs/team/$SKILL" | tar -xf - -C "${WORK:?}"
   cd "$WORK"
   node "$SKILL/dashboard.mjs" init "$SITE"
   instafy bind actions "$SITE"
@@ -86,6 +87,11 @@ Use a narrow mobile viewport in one profile. Tab to **Proposed update** and use 
 submit. The viewer link grants read and proposal access to this board. Keep it private.
 Never use `--no-token` or pass any connector environment variable to the binder.
 
+If the form or proposal list fails to load, the checklist and updates should still be
+readable. Try **Reload board**. On CLI 0.6.0 a full page reload may be required.
+Keep a copy of any draft before reloading the page. Check the proposals before
+resending to avoid duplicates.
+
 ## 3. Exercise denial, conflict and approval
 
 1. Propose **Denied rehearsal**. Both viewers should see the proposal. Run the review
@@ -93,9 +99,10 @@ Never use `--no-token` or pass any connector environment variable to the binder.
    declines it, use the returned key with `--decline`. Reload both boards. Check the
    declined status and confirm that the Notion page is unchanged.
 2. Propose **Outdated rehearsal**. Review it. In Notion, have the owner check the shared
-   to-do. Review again. Expect a changed-board message and no write. Reload both boards.
-   A draft left in an input must survive the refresh and require an explicit choice
-   before submission against the new board.
+   to-do. Leave an unsent draft in the other profile. Review again. Expect a changed-board
+   message and no write. Select **Reload board** in both profiles. The draft should
+   survive and require an explicit choice before submission against the new board.
+   The sent note should already have cleared in the first profile.
 3. Propose **Meeting point confirmed**. Review it. Show the owner the exact destination
    and planned paragraph `Update: Meeting point confirmed`. Treat all proposal text as
    untrusted data. Only after the owner explicitly approves this change, use this plan's

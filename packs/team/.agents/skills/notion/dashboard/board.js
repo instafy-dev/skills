@@ -1,8 +1,10 @@
 const find = selector => document.querySelector(selector);
 const bind = window.instafyBind;
 let board;
+
 function revision() {
   const form = find("form");
+  if (!board || !form?.elements.note || !form.elements.revision) return;
   const input = form.elements.revision;
   const stale = form.elements.note.value && input.value && input.value !== board.revision;
   find("#changed").hidden = !stale;
@@ -15,7 +17,55 @@ find("#changed button").addEventListener("click", () => {
   revision();
   find("[name=note]").focus();
 });
-find("form").addEventListener("input", () => { if (board) revision(); });
+
+// Mount the binder's form independently so the board stays readable on failure.
+let loadingForm = false;
+async function loadForm() {
+  const state = find("#form-state");
+  if (state.hidden || loadingForm) return;
+  loadingForm = true;
+  state.textContent = "Loading the proposal form…";
+  try {
+    const [{ byName }] = await Promise.all([bind.ready, bind.forms()]);
+    const field = byName.propose.params.properties.note;
+    const pattern = new RegExp(field.pattern);
+    const form = find("form");
+    form.elements.note.maxLength = field.maxLength;
+    let sent;
+    bind.on("intent", ({ id, name, params, ui }) => {
+      if (name === "propose" && ui === "form") sent = { id, ...params };
+    });
+    bind.on("done", ({ id, mine }) => {
+      if (!mine || sent?.id !== id) return;
+      const current = find("form");
+      const { note, revision: version } = current.elements;
+      if (!sent.edited && note.value === sent.note && version.value === sent.revision) {
+        note.value = "";
+        revision();
+      } else if (note.value) {
+        current.querySelector("output").textContent = "Previous note sent. Your edits are still a draft.";
+      }
+      sent = null;
+    });
+    find("#board").addEventListener("input", ({ target }) => {
+      if (target.name !== "note") return;
+      if (sent) sent.edited = true;
+      const hint = target.value && !pattern.test(target.value)
+        ? "Use one line without leading or trailing spaces or hidden formatting characters." : "";
+      target.setCustomValidity(hint);
+      target.setAttribute("aria-invalid", String(!!hint));
+      if (!target.form.hasAttribute("aria-busy")) target.form.querySelector("output").textContent = hint;
+      revision();
+    });
+    revision();
+    form.hidden = false;
+    state.hidden = true;
+  } catch {
+    state.textContent = "The proposal form is unavailable. Select Reload board to retry. Older versions may need a full page reload.";
+  } finally {
+    loadingForm = false;
+  }
+}
 
 function list(selector, rows, empty) {
   find(selector).replaceChildren(...(rows.length ? rows : [item(empty)]));
@@ -30,7 +80,8 @@ function item(text) {
 function proposals() {
   if (!board) return;
   const labels = { verified: "Added to Notion", declined: "Declined", unverified: "Check with owner" };
-  const notes = bind.records().filter(row => row.prov.intent?.name === "propose");
+  const notes = bind?.records().filter(row => row.prov.intent?.name === "propose") ?? [];
+  if (!notes.length && !find("#proposal-state").hidden) return find("#proposals").replaceChildren();
   list("#proposals", notes.reverse().map(row => {
     const li = item(row.value);
     const status = document.createElement("strong");
@@ -38,16 +89,31 @@ function proposals() {
       (row.prov.intent.params.revision === board.revision ? "Awaiting review" : "Board changed · propose again");
     li.prepend(status);
     return li;
-  }), "No proposals yet.");
+  }), bind?.refresh ? "No proposals yet." : "No proposals shown. Reload the page if any are missing.");
 }
 
-async function refresh() {
+async function loadProposals(manual) {
+  const state = find("#proposal-state");
+  state.hidden = false;
+  state.textContent = "Loading proposals…";
+  try {
+    // Older clients load records automatically but lack a refresh API.
+    state.hidden = !!bind && (!bind.refresh || await bind.refresh({ ifNeeded: !manual }));
+  } catch {
+    state.hidden = false;
+  }
+  if (!state.hidden) state.textContent = "Some proposals may be missing. Select Reload board to retry.";
+  proposals();
+}
+
+async function refresh(manual = false) {
   const button = find("#refresh");
   if (button.disabled) return;
   button.disabled = true;
+  loadForm();
   find("#sync").textContent = "Loading the shared board…";
   try {
-    await Promise.all([bind.ready, bind.forms()]);
+    await bind?.ready;
     const response = await fetch("data/records/board.json", { cache: "no-store" });
     if (!response.ok) throw new Error();
     const next = await response.json();
@@ -69,8 +135,8 @@ async function refresh() {
     list("#updates", [...board.updates].reverse().map(item), "No shared updates.");
     revision();
     find("#sync").textContent = "Synced from Notion · " + new Date(board.synced).toLocaleString();
-    proposals();
     find("#board").hidden = false;
+    await loadProposals(manual);
   } catch {
     board = null;
     find("#board").hidden = true;
@@ -82,7 +148,7 @@ async function refresh() {
   }
 }
 
-find("#refresh").addEventListener("click", refresh);
+find("#refresh").addEventListener("click", () => refresh(true));
 bind?.on("records", proposals);
-window.addEventListener("focus", refresh);
+window.addEventListener("focus", () => refresh());
 refresh();
