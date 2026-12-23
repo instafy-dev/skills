@@ -137,12 +137,23 @@ test("accepts ids with or without dashes and from notion links", () => {
     notionId(`https://www.notion.so/example-workspace/Some-Page-${PAGE_ID_BARE}`),
     PAGE_ID,
   );
+  assert.equal(notionId(`https://example.notion.site/Some-Page-${PAGE_ID_BARE}`), PAGE_ID);
   assert.equal(
     notionId(
       `https://www.notion.so/example-workspace/${PAGE_ID_BARE}?v=${DATABASE_ID.replaceAll("-", "")}`,
     ),
     PAGE_ID,
   );
+});
+
+test("takes the page ID from the Notion app path, ignoring view and block IDs", () => {
+  const other = DATABASE_ID.replaceAll("-", "");
+  const link = `https://app.notion.com/p/Team-brief-${PAGE_ID_BARE}?v=${other}#${other}`;
+  assert.equal(notionId(link), PAGE_ID);
+  assert.throws(() => notionId(`https://app.notion.com/p/?v=${other}`), /does not contain/);
+  for (const host of ["other.notion.com", "app.notion.com.example.org"]) {
+    assert.throws(() => notionId(`https://${host}/p/${PAGE_ID_BARE}`), /must point at/);
+  }
 });
 
 test("rejects ids that are not 32 hex characters", () => {
@@ -807,7 +818,7 @@ test("validation errors exit 1 before any request", async () => {
 test("append without --confirm is a dry run that masks the token and makes no request", async () => {
   const fetch = fakeFetch(() => jsonResponse({}));
   const result = await runMain(
-    ["append", PAGE_ID_BARE, "--text", "# Note\n\n- one\n- two"],
+    ["append", `https://app.notion.com/p/Note-${PAGE_ID_BARE}`, "--text", "# Note\n\n- one\n- two"],
     { fetch },
   );
   assert.equal(result.code, 0, result.stderr);

@@ -33,7 +33,7 @@ value in chat and never print one.
 
 | Name | Sensitive | What it is | Where the user gets it |
 | --- | --- | --- | --- |
-| `NOTION_API_KEY` | Yes | The Installation access token of an internal connection. It starts with `ntn_`. Notion now says connection where it used to say integration, and Installation access token where it used to say internal integration secret; on the live Configuration tab the field is labelled Access token, under an Integration token heading. It is the same value. | Open your connection's Configuration tab in the Notion developer portal: the Installation access token is there. The portal is at `app.notion.com/developers/connections`, under Developer tools; a connection is made on its Connections tab with New connection, where you name it and pick the workspace. Notion's docs still call this Build, then Internal connections, then Create a new connection. On that same Configuration tab leave Read content and Insert content on, turn Update content off, and under user capabilities choose No user information. If there is no Developer section and the portal will not open, switch it on in Settings first (see Getting started, which has the walkthrough and both names Notion uses for that switch). |
+| `NOTION_API_KEY` | Yes | API token for an internal connection. The value starts with `ntn_`. Older screens may call it Access token, Installation access token or internal integration secret. | Open `app.notion.com/developers/connections`, choose your connection, then Configuration. Under Integration token, use Copy beside API token. The Client ID is a separate field. For a new connection, choose API token for one workspace. Enable Read content and Insert content, disable Update content and select No user information. See Getting started for the full setup. |
 
 The connection must be given access to each page or database it should see: in Notion,
 open the page, choose the `...` menu, then Connections, then `+ Add connection`. The
@@ -59,12 +59,13 @@ node .agents/skills/notion/notion.mjs --help
 Global options: `--json` is accepted for clarity; `--compact` prints one line. List
 commands take `--page-size 1..100` (default 100), `--cursor <c>` and `--all`, which follows
 `next_cursor` for at most 20 pages, merges `results`, and reports `complete` and the
-`next_cursor` to continue from. Ids are 32 hex characters, with or without dashes; a
-`notion.so` link is accepted too and the id is taken from the link's path.
+`next_cursor` to continue from. IDs are 32 hex characters, with or without dashes.
+You can paste a link from `app.notion.com`, `notion.so` or `notion.site`. The client
+uses the ID in the path and ignores any view or block ID in the query or fragment.
 
 The client pins `Notion-Version: 2026-03-11`. Under this version a database is a container
 of one or more data sources (the tables) and rows live in a data source, so there are two
-kinds of id and they are not interchangeable. A `notion.so` link carries the database id.
+kinds of ID. A database link carries the database ID.
 `search` returns the data source id in `id`, with the database it belongs to in
 `parent.database_id`. `query` and `create-page --parent-type database` accept either: they
 read the id as a database first, and when that answers 404 they try it as a data source, so
@@ -154,8 +155,8 @@ before using that proposal's key. A viewer submission is only a suggestion.
   instead, because Notion does not say the write was rolled back; report that the write may
   or may not have landed and offer to read the page back before anyone retries it.
 - A 404 on a known id is not automatically a sharing gap. Ask first whether the id is of
-  the right kind: rows need the data source id that `search` returns, while a `notion.so`
-  link gives the database id. `query` and `create-page` try both kinds and say so in the
+  the right kind. Rows need the data source ID that `search` returns. A database link
+  gives the database ID. `query` and `create-page` try both kinds and say so in the
   error only when `--data-source` was not passed; with `--data-source` that flag wins, no
   second kind is tried, and the error is Notion's own bare `object_not_found`. Only after
   the kind is settled, ask the user to connect the page to the connection. A 401 means the
@@ -172,7 +173,7 @@ before using that proposal's key. A viewer submission is only a suggestion.
 ## Getting started
 
 Needs:
-- `NOTION_API_KEY` (sensitive): the Installation access token of an internal connection in
+- `NOTION_API_KEY` (sensitive): the API token of an internal connection in
   the user's Notion workspace, starting with `ntn_`. Capabilities: Read content and Insert
   content on, Update content off, and No user information chosen under user capabilities.
   The connection must then be given access to each page or database it should see,
@@ -209,7 +210,8 @@ Questions (ask one or two at a time and wait for the answer):
      desktop app may still not see it in the browser. Do not treat this as a gate that
      blocks everything else: the portal is often reachable without touching it.
    - "Open Developer tools, choose the Connections tab, then New connection. Give it a
-     name you will recognise later, and pick this workspace." Notion's own docs still
+     name you will recognise later, and pick this workspace. If asked, choose API token
+     for one workspace and an expiration that fits the task." Notion's own docs still
      describe this as the sidebar's Build section, then Internal connections, then Create
      a new connection; the screen in front of the user is the one that counts. The same
      list is reachable from the Developer section inside Notion itself, if the portal
@@ -222,8 +224,8 @@ Questions (ask one or two at a time and wait for the answer):
      The user capabilities are one choice of three, not a switch to turn off; the other two
      are User information without email addresses and User information with email
      addresses.
-   - "The Installation access token is on the same Configuration tab. It starts with
-     `ntn_`. Copy it into wherever this workspace keeps its secrets." Never ask for it in
+   - "On Configuration, use Copy beside API token under Integration token. It starts
+     with `ntn_`. Save it in this workspace’s secret store." Never ask for it in
      chat, and do not offer to hold it: it belongs in the environment under
      `NOTION_API_KEY` and nowhere else.
 
@@ -237,9 +239,9 @@ Questions (ask one or two at a time and wait for the answer):
    not `ok`: when `connection` says the value is not a token, or that the header must use
    the format `Bearer <token>`, say in one sentence that what was saved was not the token
    (it has spaces in it, so words were copied in place of the value) and that the Copy
-   button beside Installation access token gives the right one. Otherwise say the token
-   is wrong or was revoked. Either way ask for a replaced value in plain sentences: no
-   "please", no "authorization format", and no verdict on the person.
+   button beside API token gives the right one. Otherwise check whether the token
+   expired, was revoked or belongs to a different connection. Ask the owner to update
+   the value in the secret store. Keep the explanation brief and avoid blame.
 
 2. "Which pages or databases should I work with, and what for?" Suggest two roles: a
    running notes page where the agent appends what it did and learned, and optionally a
