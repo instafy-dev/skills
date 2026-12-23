@@ -77,11 +77,12 @@ Rules:
 | Pack | Skills | Notes |
 | --- | --- | --- |
 | [bookkeeping](./packs/bookkeeping/) | freefinance (books-at planned) | Austrian small-business books with FreeFinance as the system of record |
+| [spatial](./packs/spatial/) | instafy-spatial | Arrange Blender models in a scanned room and edit the layout from a private preview or chat |
 | [team](./packs/team/) | notion (slack, discord planned) | The tools a team talks and writes in, starting with Notion pages and databases |
 
 ## Using a skill with an interactive artifact
 
-Both clients work from chat without a website. The **Installed** badge confirms local files.
+FreeFinance and Notion work from chat without a website. The **Installed** badge confirms local files.
 Use the setup checks for account access. For a dashboard, run the client in the workspace and
 choose which results to include for the intended audience. An editable site can present those
 values without embedding the client, the response body or any credentials. An action in a

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Spatial</title>
+  <link rel="stylesheet" href="./viewer.css">
+  <script type="importmap">
+    {"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/addons/","@sparkjsdev/spark":"./vendor/spark.module.js"}}
+  </script>
+  <script type="module" src="./viewer.js"></script>
+</head>
+<body>
+  <svg aria-hidden="true" width="0" height="0" class="icons">
+    <symbol id="cube" viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7L12 2Zm0 10 9-5m-9 5L3 7m9 5v10"/></symbol>
+    <symbol id="scan" viewBox="0 0 24 24"><path d="M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3M3 16v3q0 2 2 2h3m8 0h3q2 0 2-2v-3M7 15l5 3 5-3V9l-5-3-5 3Zm0 0 5-3 5 3m-5-3V6"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="layers" viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5Zm0 4 10 5 10-5M2 16l10 5 10-5"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12c6-10 14-10 20 0-6 10-14 10-20 0Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="move" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18M6 9l-3 3 3 3m3-9 3-3 3 3m3 3 3 3-3 3m-3 3-3 3-3-3"/></symbol>
+    <symbol id="turn" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7m-1-7V4m0 6h6"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="edit" viewBox="0 0 24 24"><path d="M4 7h3m6 0h7M4 17h7m6 0h3"/><circle cx="10" cy="7" r="3"/><circle cx="14" cy="17" r="3"/></symbol>
+    <symbol id="dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  </svg>
+  <main>
+    <canvas id="stage" tabindex="0" aria-label="Room layout" aria-describedby="gestures"></canvas>
+    <p id="gestures" class="sr">Drag to orbit. Pinch or scroll to zoom. Pan with two fingers or the right mouse button. Select a model to place it or enter its position.</p>
+    <header>
+      <div class="surface heading">
+        <svg aria-hidden="true"><use href="#scan"/></svg>
+        <div><h1 id="title">Spatial</h1><p id="summary">Opening layout…</p></div>
+      </div>
+      <button id="add" class="primary" disabled aria-label="Add to layout" title="Add to layout"><svg aria-hidden="true"><use href="#plus"/></svg></button>
+    </header>
+    <div id="tools" class="surface" role="group" aria-label="View controls" hidden>
+      <button id="reset" title="Reset view" aria-label="Reset view"><svg aria-hidden="true"><use href="#target"/></svg></button>
+      <button id="showRoom" title="Show room" aria-pressed="true" aria-label="Show room" hidden><svg aria-hidden="true"><use href="#eye"/></svg></button>
+      <button id="align" title="Align floor" aria-label="Align floor" hidden><svg aria-hidden="true"><use href="#layers"/></svg></button>
+      <button id="help" title="View controls" aria-label="View controls"><svg aria-hidden="true"><use href="#dots"/></svg></button>
+    </div>
+    <section id="empty" class="surface" hidden>
+      <svg aria-hidden="true"><use href="#scan"/></svg>
+      <h2>Start your layout</h2>
+      <p>Add a room scan or try a 3D model on the floor grid.</p>
+      <button class="primary" id="start"><svg aria-hidden="true"><use href="#plus"/></svg>Add a file</button>
+    </section>
+    <div id="bottom">
+      <div id="notice" role="status" class="surface" hidden></div>
+      <section id="dock" aria-label="Models" class="surface" hidden>
+        <div class="row">
+          <label id="picker">
+            <svg aria-hidden="true"><use href="#cube"/></svg>
+            <span><strong id="name"></strong><small id="size"></small></span>
+            <svg aria-hidden="true" class="down"><use href="#next"/></svg>
+            <select id="models" aria-label="Select model"></select>
+          </label>
+          <button id="clear" title="Clear selection" aria-label="Clear selection"><svg aria-hidden="true"><use href="#cross"/></svg></button>
+        </div>
+        <div id="actions" class="row" hidden>
+          <button id="place" class="primary"><svg aria-hidden="true"><use href="#move"/></svg>Place</button>
+          <div class="row turns">
+            <button id="left" aria-label="Rotate left 15 degrees" title="Rotate left 15°"><svg aria-hidden="true"><use href="#turn"/></svg></button>
+            <output id="angle" aria-label="Rotation"></output>
+            <button id="right" aria-label="Rotate right 15 degrees" title="Rotate right 15°"><svg aria-hidden="true" class="flip"><use href="#turn"/></svg></button>
+          </div>
+          <button id="editModel" title="Position, rotation and size" aria-label="Position, rotation and size"><svg aria-hidden="true"><use href="#edit"/></svg></button>
+        </div>
+        <div id="placement" class="row" hidden>
+          <p>Tap the floor to place</p><button id="cancelPlace">Cancel</button>
+        </div>
+      </section>
+    </div>
+    <noscript>Enable JavaScript to view this layout.</noscript>
+  </main>
+
+  <dialog id="importer" aria-labelledby="importTitle">
+    <div class="row"><h2 id="importTitle">Add to layout</h2><button class="close" aria-label="Close"><svg aria-hidden="true"><use href="#cross"/></svg></button></div>
+    <p>Choose a file to upload to this Instafy space. People with access to the space can view it.</p>
+    <button class="choice" id="addModel"><svg aria-hidden="true"><use href="#cube"/></svg><span>3D model<small>GLB · up to 12 MiB</small></span><svg aria-hidden="true"><use href="#next"/></svg></button>
+    <button class="choice" id="addRoom"><svg aria-hidden="true"><use href="#scan"/></svg><span>Room scan<small>SPZ or Gaussian PLY · up to 20 MiB</small></span><svg aria-hidden="true"><use href="#next"/></svg></button>
+    <input id="file" type="file" hidden>
+  </dialog>
+  <dialog id="editor" aria-labelledby="editTitle">
+    <form>
+      <div class="row"><h2 id="editTitle"></h2><button type="button" class="close" aria-label="Cancel changes"><svg aria-hidden="true"><use href="#cross"/></svg></button></div>
+      <div class="fields">
+        <label>X position (m)<input name="x" type="number" step="any" min="-10000" max="10000" required></label>
+        <label>Z position (m)<input name="z" type="number" step="any" min="-10000" max="10000" required></label>
+        <label>Rotation (°)<input name="yaw" type="number" step="any" min="-180" max="180" required></label>
+        <label>Scale factor<input name="scale" type="number" step="any" min="0.0001" max="1000" required></label>
+      </div>
+      <p id="dimensions"></p>
+      <div class="row"><button id="remove" class="danger" type="button">Remove</button><button class="primary">Apply changes</button></div>
+    </form>
+  </dialog>
+  <dialog id="calibration" aria-labelledby="floorTitle">
+    <form>
+      <div class="row"><h2 id="floorTitle">Align the room</h2><button type="button" class="close" aria-label="Cancel alignment"><svg aria-hidden="true"><use href="#cross"/></svg></button></div>
+      <p>Match the room floor to the grid. Raising the floor value lowers the scan. Models stay in place.</p>
+      <div class="fields">
+        <label>Up axis<select name="up"><option value="y">Y</option><option value="z">Z</option><option value="-y">−Y</option><option value="-z">−Z</option></select></label>
+        <label>Metres per unit<input name="scale" type="number" step="any" min="0.0001" max="1000" required></label>
+      </div>
+      <div class="row">
+        <label>Floor in scan units<input name="floor" type="number" step="any" min="-10000" max="10000" required></label>
+        <button class="primary" type="submit">Set floor</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="guide" aria-labelledby="guideTitle">
+    <div class="row"><h2 id="guideTitle">View controls</h2><button class="close" aria-label="Close"><svg aria-hidden="true"><use href="#cross"/></svg></button></div>
+    <p>Drag to orbit. Pinch or scroll to zoom. Slide two fingers or use the right mouse button to pan.</p>
+    <p id="editHelp">Tap a model to select it. Choose Place and tap the floor, or enter exact coordinates in metres. Only the flat floor determines placement.</p>
+    <p>Check dimensions against a real measurement before relying on fit. A scan can have gaps.</p>
+    <button class="choice" id="grid" aria-pressed="true"><svg aria-hidden="true"><use href="#layers"/></svg>Floor grid <small id="gridState">On</small></button>
+  </dialog>
+</body>
+</html>
