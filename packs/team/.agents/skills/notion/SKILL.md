@@ -125,6 +125,13 @@ else is a paragraph, and consecutive plain lines join into one paragraph. Inline
 (bold, links) is not interpreted and arrives as literal characters. Limits: 100 blocks per
 request, 2000 characters per text run (longer runs are split), 100 KB of text.
 
+## Editable team brief
+
+For a shared checklist and updates, follow [DASHBOARD.md](./DASHBOARD.md). Confirm the
+page and audience before syncing. Only the trusted owner may run the review command
+with the connector. Show the exact page and paragraph and wait for an explicit yes
+before using that proposal's key. A viewer submission is only a suggestion.
+
 ## Conventions
 
 - For an interactive page, run the client from the workspace. Include only content the

@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "title": "Team brief",
+  "intents": {
+    "propose": {
+      "label": "Send for review",
+      "describe": "Share one proposed update with everyone on this board. Only the owner can append it to Notion.",
+      "executor": "script",
+      "handler": "handlers/propose.mjs",
+      "lanes": [
+        "local"
+      ],
+      "cooldown_s": 0,
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "note"
+        ],
+        "properties": {
+          "revision": {
+            "type": "string",
+            "title": "Board revision",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "note": {
+            "type": "string",
+            "title": "Proposed update",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]).*\\S$"
+          }
+        }
+      }
+    }
+  }
+}

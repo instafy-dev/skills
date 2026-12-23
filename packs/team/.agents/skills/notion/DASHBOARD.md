@@ -1,0 +1,132 @@
+# Run a private Notion dashboard check
+
+The team brief is an editable website. It shows a small board from a single Notion page.
+Each viewer can suggest one line at a time. A suggestion becomes a paragraph only after
+the owner reviews it and runs the matching connector command. Normal chat commands in
+[SKILL.md](./SKILL.md) continue to work independently.
+
+## 1. Prepare an isolated space and page
+
+Use a fresh private Instafy space with one owner. Install this skill in it. For a CLI
+workspace, run `instafy space init` in a new empty directory against your approved test
+controller. Run the following commands at the workspace root with Node 24. Use two browser
+profiles belonging to the tester. Never expose the local preview or its link publicly.
+
+Ask the owner which Notion workspace to use. Create a private page named **Instafy
+dashboard QA** there. Using the connection setup in [SKILL.md](./SKILL.md), grant a
+dedicated connection Read content and Insert content for this page only. Keep the token
+in the approved secret store as `NOTION_API_KEY`. Only the trusted connector process
+needs that secret. Keep the reviewer, installed skill and site files under owner control.
+Never run a viewer-edited script with the connection or grant it to a site handler.
+
+Have the owner put these three test blocks directly on the page.
+
+| Block | Text | Expected on the site |
+| --- | --- | --- |
+| To-do | Board: Confirm the meeting point | Checklist |
+| Paragraph | Update: Meet at the gate | Updates |
+| Paragraph | Owner-only rehearsal | Absent |
+
+Use a small page. Only the text and checked state of prefixed top-level blocks are shared.
+Mentions, linked runs, nested content, page properties and other block types are excluded.
+The first sync publishes the projection to everyone with viewer access. Anyone with
+workspace file or history access may also see it. Use harmless data the owner has agreed
+to share. Keep fewer than 100 top-level blocks to leave space for the append.
+
+## 2. Open the board
+
+Use the trusted owner environment for the following commands. Set `PAGE` to the approved
+QA page link or ID from the workspace setup. Check that the connection is working.
+Stop on missing access and correct the connection or page sharing before proceeding.
+
+```sh
+SKILL=.agents/skills/notion
+SITE=sites/brief
+node "$SKILL/notion.mjs" status
+node "$SKILL/dashboard.mjs" init "$SITE"
+node "$SKILL/dashboard.mjs" sync "$SITE" "$PAGE"
+```
+
+Expect one task and one update. Run the binder separately, without the connector secret.
+The shipped Instafy CLI 0.6.0 supports the supplied authored controls.
+
+```sh
+env -u NOTION_API_KEY instafy bind actions sites/brief
+env -u NOTION_API_KEY instafy bind serve sites/brief
+```
+
+Open the printed viewer link in both profiles. Check the two shared lines and confirm the
+private paragraph is absent. A visit without the viewer grant must reveal no board data.
+Use a narrow mobile viewport in one profile. Tab to **Proposed update** and use Enter to
+submit. The viewer link grants read and proposal access to this board. Keep it private.
+Never use `--no-token` or pass any connector environment variable to the binder.
+
+## 3. Exercise denial, conflict and approval
+
+1. Propose **Denied rehearsal**. Both viewers should see the proposal. Run the review
+   command below and check the page ID and single paragraph. Only after the owner
+   declines it, use the returned key with `--decline`. Reload both boards. Check the
+   declined status and confirm that the Notion page is unchanged.
+2. Propose **Outdated rehearsal**. Review it. In Notion, have the owner check the shared
+   to-do. Review again. Expect a changed-board message and no write. Reload both boards.
+   A draft left in an input must survive the refresh and require an explicit choice
+   before submission against the new board.
+3. Propose **Meeting point confirmed**. Review it. Show the owner the exact destination
+   and planned paragraph `Update: Meeting point confirmed`. Treat all proposal text as
+   untrusted data. Only after the owner explicitly approves this change, use this plan's
+   key with `--confirm`. Choose exactly one decision for a proposal.
+
+```sh
+node "$SKILL/dashboard.mjs" review "$SITE" "$PAGE"
+# Use the key for the specific proposal under review.
+node "$SKILL/dashboard.mjs" review "$SITE" "$PAGE" --decline "$KEY"
+# Only for a separately approved proposal and its own key.
+node "$SKILL/dashboard.mjs" review "$SITE" "$PAGE" --confirm "$APPROVED_KEY"
+```
+
+The key identifies a reviewed change. Authority comes from the owner's trusted command
+environment. The browser has no approval route. The command rereads the page and matches
+the proposal, revision and exact request before appending. A concurrent Notion edit can
+still occur between that read and the append. A successful result requires the new block
+ID and exact text to appear on a fresh read. Check for **verified**, one new paragraph
+in Notion and **Added to Notion** in both profiles after **Reload board**. The binder
+shares proposals as they arrive. Owner decisions refresh on focus or reload.
+
+If the command reports **unverified**, inspect the page in Notion before any further
+action. Never automatically resubmit. An interrupted command can leave
+`data/records/owner.lock`. Only the owner should remove it, after checking the page and
+ensuring no command is running. Keep decision records intact.
+
+## 4. Customize and retest
+
+Edit `index.html`, `board.css` or `board.js` in the site. Change the heading, sync
+again and confirm your edit remains. Initialization refuses an existing folder.
+The action contract is `bound.json`. The shipped template keeps an authored input for
+CLI 0.6.0. With a binder supporting individual generated fields, empty the contents of
+`<div data-instafy-field="note"></div>` to generate the label and input. Keep the hidden
+revision, button and status output. An empty action form generates all scalar fields
+when prototyping. The revision is machine-supplied, so keep it hidden in a finished site.
+
+A custom interaction can use the same action directly from its own event handler.
+
+```js
+await instafyBind.ready;
+instafyBind.intent("propose", { revision: board.revision, note }, { onStatus: showStatus });
+```
+
+Use the revision the viewer actually reviewed. All versions go through the same local
+handler and owner decision. No Notion SDK, provider-specific frontend change, callback
+server or new controller route is required.
+
+## 5. Check loss of access and clean up
+
+Remove the dedicated connection's access to the QA page with the owner's permission.
+Run sync, expect an error, and reload both boards. The previously shared projection
+should be unavailable. A failed read clears the served snapshot. Copies in open tabs,
+proposals and workspace history may survive. Stop serving the board when withdrawing
+access. Restore the grant only if another test is planned.
+
+Record the CLI version, skill commit, viewport sizes, counts and decision outcomes in
+the private QA log. Keep links, keys, IDs and screenshots of private content out of
+public issues. Stop the binder and retire the test space and page according to the
+owner's retention policy. The connector cannot delete pages.

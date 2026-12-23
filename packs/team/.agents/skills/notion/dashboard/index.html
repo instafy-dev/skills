@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Team brief</title>
+  <link rel="stylesheet" href="board.css">
+</head>
+<body>
+  <main>
+    <header>
+      <span class="brand"><span aria-hidden="true">✳</span> Field notes</span>
+      <button id="refresh" type="button">Reload board</button>
+    </header>
+    <h1>Team brief</h1>
+    <p id="sync" role="status">Loading the shared board…</p>
+    <div id="board" hidden>
+      <section>
+        <h2>Checklist <span id="count"></span></h2>
+        <progress aria-label="Checklist progress"></progress>
+        <ul id="tasks"></ul>
+        <h2>Updates</h2>
+        <ul id="updates"></ul>
+      </section>
+      <section>
+        <h2>Send a note</h2>
+        <p>Everyone on this board can read your proposal. The owner reviews it before it reaches Notion.</p>
+        <div id="changed" hidden>
+          <p role="alert">This board changed while you were writing. Check the latest updates before sending.</p>
+          <button type="button">Use this draft on the updated board</button>
+        </div>
+        <form data-instafy-action="propose" method="dialog">
+          <input type="hidden" name="revision">
+          <div data-instafy-field="note">
+            <label>Proposed update<input type="text" name="note" required maxlength="240" placeholder="What changed?"></label>
+          </div>
+          <button type="submit">Send for review</button>
+          <output data-instafy-status></output>
+        </form>
+        <h2>Proposals</h2>
+        <ul id="proposals" aria-live="polite"></ul>
+      </section>
+    </div>
+  </main>
+  <script src="__bind/client.js"></script>
+  <script src="board.js" type="module"></script>
+</body>
+</html>
