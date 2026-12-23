@@ -41,4 +41,4 @@ node "$skill/spatial.mjs" create sites/studio
 node "$skill/spatial.mjs" serve sites/studio --port 5145 --edit
 ```
 
-Open the [local layout](http://127.0.0.1:5145/). Check both upload orders, move the model, reload and verify its pose. While the preview is open run `node .agents/skills/instafy-spatial/spatial.mjs move sites/studio selected --yaw 45` in another terminal. Verify the turn appears without reloading. See [the agent guide](.agents/skills/instafy-spatial/SKILL.md) for private preview and command details.
+Open the [local layout](http://127.0.0.1:5145/). Check both upload orders, move the model, reload and verify its pose. While the preview is open run `node .agents/skills/instafy-spatial/spatial.mjs move sites/studio selected --yaw 45` in another terminal. Verify the turn appears without reloading. Orbit the camera and move the model slightly. The view should stay put. Move it beyond the frame and check that the model comes back into view. See [the agent guide](.agents/skills/instafy-spatial/SKILL.md) for private preview and command details.

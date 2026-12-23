@@ -266,9 +266,22 @@ export function createStage(canvas, { select, place, notify, failed }) {
     draw();
   }
 
+  // A chat edit can send a model outside the current view. Keep the
+  // user's orbit and zoom when a nearby move still leaves it on screen.
+  function needsFocus(model) {
+    if (!model) return false;
+    const before = active?.models.find(m => m.id === model.id);
+    if (active?.selected === model.id && before?.x === model.x && before.z === model.z) return false;
+    camera.updateMatrixWorld();
+    const height = (model.bounds.max[1] - model.bounds.min[1]) * model.scale;
+    const p = new Vector3(model.x, height / 2, model.z).project(camera);
+    return Math.abs(p.x) > 0.94 || Math.abs(p.y) > 0.94 || Math.abs(p.z) > 1;
+  }
+
   function sync(state) {
+    const selected = state.models.find(m => m.id === state.selected);
     const changedRoom = active?.room?.url !== state.room?.url;
-    const first = !active || changedRoom || (!active.models.length && state.models.length);
+    const frameSelection = !active || changedRoom || (!active.models.length && state.models.length) || needsFocus(selected);
     active = state;
     if (changedRoom) {
       scanRequest?.abort();
@@ -296,10 +309,10 @@ export function createStage(canvas, { select, place, notify, failed }) {
       position(models.get(model.id).group, model);
     }
     floorGrid();
-    preview(state.models.find(m => m.id === state.selected), state.room);
+    preview(selected, state.room);
     theme();
     resize();
-    if (first) reset();
+    if (frameSelection) reset();
   }
 
   const ray = new Raycaster();
