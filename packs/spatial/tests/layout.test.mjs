@@ -93,12 +93,13 @@ test('restored skill uses the machine cache without writing dependencies to the 
   fs.cpSync(path.dirname(cli), copy, {
     recursive: true, filter: source => path.basename(source) !== 'node_modules'
   });
-  const digest = createHash('sha256').update(fs.readFileSync(path.join(copy, 'package-lock.json'))).digest('hex');
+  const digest = createHash('sha256').update(fs.readFileSync(path.join(copy, 'package.json')))
+    .update('\0').update(fs.readFileSync(path.join(copy, 'package-lock.json'))).digest('hex');
   const cached = path.join(home, '.cache', 'instafy-spatial', digest);
   fs.mkdirSync(cached, { recursive: true });
   fs.symlinkSync(modules, path.join(cached, 'node_modules'), 'junction');
   const created = execFileSync(process.execPath, [path.join(copy, 'spatial.mjs'), 'create', dir], {
-    env: { ...process.env, HOME: home, USERPROFILE: home, PATH: '' }
+    env: { ...process.env, HOME: home, USERPROFILE: home, INSTAFY_CACHE_DIR: '', PATH: '' }
   });
   assert.equal(JSON.parse(created).revision, 0);
   assert.equal(fs.existsSync(path.join(copy, 'node_modules')), false);

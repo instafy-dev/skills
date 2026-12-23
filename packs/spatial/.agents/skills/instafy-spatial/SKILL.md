@@ -19,7 +19,7 @@ open a camera or start a live AR session.
 
 ## Create and open
 
-Run from the workspace root with Node 22.15+ and npm. The CLI installs its pinned renderer in the machine cache on first use. Run the CLI directly without a separate npm install. It prints the resulting layout as JSON.
+Run from the workspace root with Node 22.15+ and npm. Run the CLI directly. It installs its pinned renderer on first use in the project cache or the local home cache. Skip any separate npm install. It prints the resulting layout as JSON.
 Choose a new short folder name once. Quote file paths. Omit `--room` or `--model` for files still to be added.
 Use an empty layout only when opening it for uploads.
 

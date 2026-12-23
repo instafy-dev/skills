@@ -31,7 +31,7 @@ A regular point cloud, video or photo needs reconstruction before import. Room s
 
 ## Development
 
-Use Node 22.15+ with npm. The CLI caches the renderer outside the space by lockfile digest. For a local checkout, you can install the dependencies in the skill instead. From this pack directory run
+Use Node 22.15+ with npm. The CLI reuses the renderer across turns in the project cache (`INSTAFY_CACHE_DIR`) when available. It uses the home cache otherwise. A change to either `package.json` or `package-lock.json` selects a new install. A cold machine rebuilds the cache on first use. For a local checkout, you can install the dependencies in the skill instead. From this pack directory run
 
 ```sh
 skill=.agents/skills/instafy-spatial
