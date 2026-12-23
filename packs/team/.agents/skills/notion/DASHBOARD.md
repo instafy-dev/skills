@@ -7,17 +7,43 @@ the owner reviews it and runs the matching connector command. Normal chat comman
 
 ## 1. Prepare an isolated space and page
 
-Use a fresh private Instafy space with one owner. Install this skill in it. For a CLI
-workspace, run `instafy space init` in a new empty directory against your approved test
-controller. Run the following commands at the workspace root with Node 24. Use two browser
-profiles belonging to the tester. Never expose the local preview or its link publicly.
+Use Node 24 and Instafy CLI 0.6.0 in Bash without connector credentials. Start at
+the root of a clean, trusted local checkout of
+[instafy-dev/skills](https://github.com/instafy-dev/skills) containing the commit below.
+Copy only the pinned skill into a new private directory. Keep the same shell for the
+owner commands. Stop if any step fails. Never reuse an existing board for this check.
+
+```sh
+REV=a6de789433e6b2545b0adeb63d76193eb7406130
+SKILL=.agents/skills/notion
+SITE=sites/brief
+WORK=$(mktemp -d "${HOME:?}/instafy-notion-qa.XXXXXXXX")
+(
+  set -euo pipefail
+  git archive --prefix="$SKILL/" "$REV:packs/team/$SKILL" | tar -xf - -C "${WORK:?}"
+  cd "$WORK"
+  node "$SKILL/dashboard.mjs" init "$SITE"
+  instafy bind actions "$SITE"
+)
+```
+
+Expect the local `propose` action with `revision` and `note`. This check needs no login
+or Notion token. With permission to create a team and space on a fresh test controller,
+set `QA_CONTROLLER` to its URL and `QA_PROFILE` to the owner's signed-in CLI profile
+for that controller. Verify both before linking. Check the returned space before continuing.
+
+```sh
+cd "${WORK:?}" &&
+  env -u INSTAFY_ACCESS_TOKEN -u SUPABASE_ACCESS_TOKEN instafy space init \
+    --server-url "${QA_CONTROLLER:?}" --profile "${QA_PROFILE:?}" \
+    --team-name "Notion dashboard QA" --space-type customer
+```
 
 Ask the owner which Notion workspace to use. Create a private page named **Instafy
 dashboard QA** there. Using the connection setup in [SKILL.md](./SKILL.md), grant a
 dedicated connection Read content and Insert content for this page only. Keep the token
-in the approved secret store as `NOTION_API_KEY`. Only the trusted connector process
-needs that secret. Keep the reviewer, installed skill and site files under owner control.
-Never run a viewer-edited script with the connection or grant it to a site handler.
+in the approved secret store as `NOTION_API_KEY`. Keep the reviewer, installed skill and
+site files under owner control. Never grant the connection to a site handler or viewer-edited script.
 
 Have the owner put these three test blocks directly on the page.
 
@@ -35,28 +61,27 @@ to share. Keep fewer than 100 top-level blocks to leave space for the append.
 
 ## 2. Open the board
 
-Use the trusted owner environment for the following commands. Set `PAGE` to the approved
-QA page link or ID from the workspace setup. Check that the connection is working.
-Stop on missing access and correct the connection or page sharing before proceeding.
+Set `PAGE` to the approved QA page link or ID. Linking a space does not inject project
+secrets into local Node commands. Use the owner's approved secret manager to supply
+`NOTION_API_KEY` only to the `status`, `sync` and `review` processes below. Keep its value
+out of command lines, shell history, workspace files and the binder. Stop on missing
+access and correct the connection or page sharing before proceeding.
 
 ```sh
-SKILL=.agents/skills/notion
-SITE=sites/brief
-node "$SKILL/notion.mjs" status
-node "$SKILL/dashboard.mjs" init "$SITE"
-node "$SKILL/dashboard.mjs" sync "$SITE" "$PAGE"
+node "$SKILL/notion.mjs" status &&
+  node "$SKILL/dashboard.mjs" sync "$SITE" "$PAGE"
 ```
 
-Expect one task and one update. Run the binder separately, without the connector secret.
-The shipped Instafy CLI 0.6.0 supports the supplied authored controls.
+Expect one task and one update. Run the binder in a separate terminal in the new
+workspace directory (`pwd` in the owner shell). Keep the preview and its link private.
 
 ```sh
-env -u NOTION_API_KEY instafy bind actions sites/brief
 env -u NOTION_API_KEY instafy bind serve sites/brief
 ```
 
-Open the printed viewer link in both profiles. Check the two shared lines and confirm the
-private paragraph is absent. A visit without the viewer grant must reveal no board data.
+Open the printed viewer link in two browser profiles you control. Check that the two
+shared lines appear and the private paragraph is absent. A visit without the viewer
+grant must reveal no board data.
 Use a narrow mobile viewport in one profile. Tab to **Proposed update** and use Enter to
 submit. The viewer link grants read and proposal access to this board. Keep it private.
 Never use `--no-token` or pass any connector environment variable to the binder.
