@@ -19,7 +19,7 @@ async function setup(t) {
   const files = join(root, "brief/data/records");
   const board = () => JSON.parse(fs.readFileSync(join(files, "board.json")));
   const state = {
-    writes: [], version: "2026-11-18T12:00:00Z",
+    writes: [], calls: [], waits: [], version: "2026-11-18T12:00:00Z",
     rows: [
       block("to_do", "Board: Send invites"), block("paragraph", "Update: Agenda ready"),
       block("heading_1", "Board: hidden title"), block("paragraph", "hidden notes"),
@@ -28,15 +28,20 @@ async function setup(t) {
     ],
   };
   const client = createClient({
-    env: { NOTION_API_KEY: "test-secret" }, sleep: async () => {},
+    env: { NOTION_API_KEY: "test-secret" },
+    sleep: async ms => {
+      if (ms === 120_000) state.waits.shift()();
+    },
     fetch: async (url, init) => {
       assert.equal(init.headers.Authorization, "Bearer test-secret");
+      state.calls.push(init.method === "PATCH" ? "append" : url.includes("/pages/") ? "page" : "blocks");
       if (state.error) return Response.json({ message: "hidden provider detail" }, { status: state.error });
       if (new URL(url).pathname === "/v1/pages/" + page) {
         return Response.json({ id: page, last_edited_time: state.version, properties: { title: "hidden" } });
       }
       assert.equal(new URL(url).pathname, "/v1/blocks/" + page + "/children");
       if (init.method === "PATCH") {
+        if (state.waits.length) return Response.json({}, { status: 429, headers: { "Retry-After": "120" } });
         const { children } = JSON.parse(init.body);
         state.writes.push(children);
         if (state.offline) throw new Error("transport lost");
@@ -90,6 +95,49 @@ test("approval binds the exact safe paragraph to a single proposal and verifies 
   await assert.rejects(review("--confirm", plan.key), /No matching/);
   assert.deepEqual(state.writes, [plan.request.body.children]);
 });
+
+test("the owner rechecks the board after every rate limit before retrying the same paragraph", async t => {
+  const { propose, review, state, board } = await setup(t);
+  const cid = propose();
+  const { plans: [plan] } = await review();
+  state.calls.length = 0;
+  state.waits.push(() => {}, () => {});
+  const result = await review("--confirm", plan.key);
+  const attempt = ["page", "blocks", "append"];
+  assert.deepEqual(state.calls, [...attempt, ...attempt, ...attempt, "page", "blocks"]);
+  assert.deepEqual(state.writes, [plan.request.body.children]);
+  assert.equal(result.status, "verified");
+  assert.equal(board().decisions[cid], "verified");
+});
+
+for (const [mode, reason] of [
+  ["changed", /Not sent. Board changed/],
+  ["revoked", /Not sent. Board unavailable/],
+  ["full", /Not sent. Make room/],
+]) {
+  test("a rate-limited append stops when the page is " + mode, async t => {
+    const { propose, review, state, board, run } = await setup(t);
+    const cid = propose();
+    const { plans: [plan] } = await review();
+    state.calls.length = 0;
+    state.waits.push(() => {
+      if (mode === "changed") state.rows[0].to_do.checked = true;
+      if (mode === "revoked") state.error = 403;
+      if (mode === "full") while (state.rows.length < 100) state.rows.push(block("paragraph", "private"));
+    });
+    await assert.rejects(review("--confirm", plan.key), reason);
+    assert.equal(state.calls.filter(call => call === "append").length, 1);
+    assert.equal(board().decisions[cid], "stopped");
+    if (mode === "changed") assert.equal(board().tasks[0].done, true);
+    if (mode === "revoked") assert.equal(board().tasks, undefined);
+    state.rows[0].to_do.checked = false;
+    state.error = 0;
+    await run("sync");
+    assert.equal(board().revision, plan.revision);
+    await assert.rejects(review("--confirm", plan.key), /No matching/);
+    assert.equal(state.writes.length, 0);
+  });
+}
 
 test("denial and changed pages cannot be approved by reusing an old key", async t => {
   const { propose, review, board, state, root, client } = await setup(t);

@@ -426,6 +426,7 @@ export function createClient({
           kind === "read");
       if (retryable && attempt < MAX_RETRIES) {
         await sleep(retryDelayMs(response, attempt, random, parsed));
+        if (kind === "write") await options.beforeRetry?.();
         continue;
       }
       const error = new Error(
@@ -648,7 +649,7 @@ export function createClient({
     return fs.readFile(realPath, "utf8");
   }
 
-  async function append(id, { text, textFile, confirm = false } = {}) {
+  async function append(id, { text, textFile, confirm = false, beforeRetry } = {}) {
     const pageId = notionId(id, "Page ID");
     const content = await readText({ text, textFile });
     if (content === null) throw new Error("append requires --text or --text-file.");
@@ -664,7 +665,7 @@ export function createClient({
     if (!confirm) {
       return { dry_run: true, ...plan, next_step: "Re-run with --confirm to append." };
     }
-    const result = await apiRequest(resourcePath, { method: "PATCH", body, confirm: true });
+    const result = await apiRequest(resourcePath, { method: "PATCH", body, confirm: true, beforeRetry });
     return { dry_run: false, ...plan, result };
   }
 

@@ -79,7 +79,9 @@ function item(text) {
 
 function proposals() {
   if (!board) return;
-  const labels = { verified: "Added to Notion", declined: "Declined", unverified: "Check with owner" };
+  const labels = {
+    verified: "Added to Notion", declined: "Declined", unverified: "Check with owner", stopped: "Not sent · propose again"
+  };
   const notes = bind?.records().filter(row => row.prov.intent?.name === "propose") ?? [];
   if (!notes.length && !find("#proposal-state").hidden) return find("#proposals").replaceChildren();
   list("#proposals", notes.reverse().map(row => {

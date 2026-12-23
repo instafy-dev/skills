@@ -135,8 +135,18 @@ export async function dashboard(args, { root = process.cwd(), client = createCli
     // Persist before the request. A crash or uncertain outcome must never replay a write.
     decisions[cid] = "unverified";
     store(view);
+    // Notion refused the write. Approval may have gone stale during Retry-After.
+    async function beforeRetry() {
+      const fresh = await snapshot(client, id).catch(() => null);
+      if (fresh?.view.revision === view.revision && fresh.blocks.length < 100) return;
+      decisions[cid] = "stopped";
+      store(fresh?.view);
+      const reason = !fresh ? "Board unavailable. Check access and sync again." :
+        fresh.blocks.length >= 100 ? "Make room on the page and sync again." : "Board changed.";
+      throw new Error(`Not sent. ${reason} Reload the board and propose again.`);
+    }
     try {
-      const { result } = await client.append(id, { text, confirm: true });
+      const { result } = await client.append(id, { text, confirm: true, beforeRetry });
       const after = await snapshot(client, id);
       const added = result?.results?.[0];
       if (result?.results?.length !== 1 || !added?.id || blocks.some(b => b.id === added.id) ||
@@ -146,7 +156,8 @@ export async function dashboard(args, { root = process.cwd(), client = createCli
       decisions[cid] = "verified";
       store(after.view);
       return { cid, status: "verified", block: added.id };
-    } catch {
+    } catch (error) {
+      if (decisions[cid] === "stopped") throw error;
       decisions[cid] = "unverified";
       store();
       throw new Error("Append unverified. Inspect the page manually before proposing anything else.");
