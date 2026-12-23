@@ -69,8 +69,8 @@ export function notionId(value, label = "ID") {
     } catch {
       throw new Error(`${label} link is not a valid URL.`);
     }
-    if (!/(^|\.)notion\.(so|site)$/i.test(parsed.hostname)) {
-      throw new Error(`${label} link must point at notion.so or notion.site.`);
+    if (parsed.hostname !== "app.notion.com" && !/(^|\.)notion\.(so|site)$/i.test(parsed.hostname)) {
+      throw new Error(`${label} link must point at app.notion.com, notion.so or notion.site.`);
     }
     const matches = parsed.pathname.match(ID_IN_PATH) ?? [];
     if (matches.length === 0) {
@@ -549,7 +549,7 @@ export function createClient({
 
   // A database holds one or more data sources (tables); most hold exactly one.
   // The id in hand may be either kind and the two are not interchangeable: a
-  // notion.so link carries the database's id, while `search` returns the data
+  // Notion link carries the database's id, while `search` returns the data
   // source's id. So a database id is read first and resolved through its
   // `data_sources` list, and an id that is not a database is tried as a data
   // source before anything is blamed on sharing.
@@ -846,11 +846,11 @@ Global options:
   --json                  Accepted for clarity; JSON is always the output
   --compact               Print JSON on one line
 
-Ids are 32 hex characters with or without dashes; a notion.so link works too.
+IDs are 32 hex characters with or without dashes. You can also paste a link
+from app.notion.com, notion.so or notion.site. Only the path supplies the ID.
 A database contains data sources (the tables) and rows live in a data source.
-The two ids are not interchangeable: a notion.so link carries the database id,
-while search returns the data source id. query and create-page --parent-type
-database accept either and resolve the rest themselves.
+Database links carry the database ID. Search returns the data source ID.
+Both query and create-page --parent-type database accept either ID.
 --all walks pages of results (at most ${MAX_ALL_PAGES}). Requests are limited to
 ${MAX_REQUESTS_PER_SECOND} per second. A 429 is retried at most ${MAX_RETRIES} times, a write included, because
 Notion refused it before doing any work. A 409 or a 5xx is retried for reads
