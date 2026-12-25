@@ -161,6 +161,21 @@ Use the revision the viewer actually reviewed. All versions go through the same 
 handler and owner decision. No Notion SDK, provider-specific frontend change, callback
 server or new controller route is required.
 
+### Update an existing dashboard
+
+For a template update use the original chat and the owner's trusted skill. Confirm that the
+previous dashboard is saved in History. The following commands run from the workspace root
+without a Notion token. They do not sync a page or approve a proposal.
+
+Run `node "$SKILL/dashboard.mjs" plan "$SITE"`. Review the proposed files and local changes
+with the owner. Stop on conflicts, an unknown or missing `.template.json`, or a CLI without
+template update support. Keep the existing site and never reconstruct its receipt by hand.
+
+After the owner approves a ready plan, run `node "$SKILL/dashboard.mjs" apply "$SITE" PLAN_ID`
+with that exact plan ID. If an update was interrupted, first verify that the writer has stopped.
+With the owner's approval, run `node "$SKILL/dashboard.mjs" recover "$SITE" PLAN_ID` to restore
+the previous files, then plan again. Reopen the dashboard and check the saved board and decisions.
+
 ## 5. Check loss of access and clean up
 
 Remove the dedicated connection's access to the QA page with the owner's permission.

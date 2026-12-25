@@ -104,3 +104,72 @@ test('restored skill uses the machine cache without writing dependencies to the 
   assert.equal(JSON.parse(created).revision, 0);
   assert.equal(fs.existsSync(path.join(copy, 'node_modules')), false);
 });
+
+test('new layouts record the exact viewer version and moving a model retains it', t => {
+  const { dir, write, run } = workspace(t);
+  write('model.glb', triangle());
+  run('create', '--model', 'model.glb');
+  const hash = data => createHash('sha256').update(data).digest('hex');
+  const hashes = {};
+  for (const file of ['client.js', 'index.html', 'stage.js', 'viewer.css', 'viewer.js']) {
+    const source = fs.readFileSync(path.join(path.dirname(cli), 'viewer', file));
+    assert.deepEqual(fs.readFileSync(path.join(dir, file)), source);
+    hashes[file] = hash(source);
+  }
+  const receipt = fs.readFileSync(path.join(dir, '.template.json'));
+  assert.deepEqual(JSON.parse(receipt), {
+    schema: 1, generator: 'instafy-spatial', version: hash(JSON.stringify(hashes)), hashes
+  });
+  run('move', 'selected', '--x', '2');
+  assert.deepEqual(fs.readFileSync(path.join(dir, '.template.json')), receipt);
+});
+
+test('a damaged viewer copy never publishes the layout', t => {
+  const { dir, write, run } = workspace(t);
+  const cwd = path.resolve(dir, '../..');
+  write('damage.mjs', `
+    import fs from 'node:fs';
+    const copy = fs.copyFileSync;
+    fs.copyFileSync = (src, dst, flags) => {
+      copy(src, dst, flags);
+      if (dst.endsWith('viewer.css')) fs.writeFileSync(dst, 'damaged');
+    };
+  `);
+  assert.throws(() => execFileSync(process.execPath, [
+    '--import', './damage.mjs', cli, 'create', 'sites/studio'
+  ], { cwd, stdio: 'pipe' }), /verification/);
+  assert.deepEqual(fs.readdirSync(path.dirname(dir)), []);
+  assert.equal(run('create').revision, 0);
+});
+
+test('viewer updates pass explicit actions and only viewer files to the installed binder', t => {
+  const { dir, write, run } = workspace(t);
+  const cwd = fs.realpathSync(path.resolve(dir, '../..'));
+  write('hook.mjs', `
+    import { registerHooks } from 'node:module';
+    registerHooks({ resolve(name, context, next) {
+      return next(name === '/opt/instafy-cli/dist/bind/src/template.mjs'
+        ? new URL('./binder.mjs', import.meta.url).href : name, context);
+    } });
+  `);
+  const exec = (command, ...args) => execFileSync(process.execPath,
+    ['--import', './hook.mjs', cli, command, 'sites/studio', ...args], { cwd, stdio: 'pipe', env: { PATH: '' } });
+  assert.throws(() => exec('plan'), /requires a newer Instafy CLI/);
+  write('binder.mjs', 'export function updateTemplate(options) { return options; }');
+  const plan = JSON.parse(exec('plan'));
+  assert.equal(plan.action, 'plan');
+  assert.equal(plan.root, cwd);
+  assert.equal(plan.site, path.join(cwd, 'sites/studio'));
+  assert.equal(plan.generator, 'instafy-spatial');
+  assert.equal(plan.source, path.join(path.dirname(cli), 'viewer'));
+  assert.deepEqual(plan.files, ['client.js', 'index.html', 'stage.js', 'viewer.css', 'viewer.js']);
+  run('create');
+  const receipt = JSON.parse(fs.readFileSync(path.join(dir, '.template.json')));
+  assert.equal(plan.versions.at(-1), receipt.version);
+  assert.ok(plan.versions.includes('dd1032612d8ec84f444b841cc9747f531b5436f2be55e1a7127f40b8327dd7b4'));
+  for (const action of ['apply', 'recover']) {
+    assert.throws(() => exec(action), /argument count/);
+    const planId = 'c'.repeat(64);
+    assert.deepEqual(JSON.parse(exec(action, planId)), { ...plan, action, planId });
+  }
+});

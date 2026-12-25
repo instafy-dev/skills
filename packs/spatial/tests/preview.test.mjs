@@ -47,6 +47,7 @@ async function open(t, options = {}) {
 test('preview defaults to a view-only page with local modules and a live scene', async t => {
   const { dir, request } = await open(t);
   const page = await request('/');
+  await request('/.template.json', { status: 404 });
   assert.equal(page.headers['content-type'], 'text/html');
   assert.match(page.headers['cache-control'], /no-store/);
   assert.ok(page.data.length);

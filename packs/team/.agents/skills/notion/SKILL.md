@@ -132,6 +132,8 @@ For a shared checklist and updates, follow [DASHBOARD.md](./DASHBOARD.md). Confi
 page and audience before syncing. Only the trusted owner may run the review command
 with the connector. Show the exact page and paragraph and wait for an explicit yes
 before using that proposal's key. A viewer submission is only a suggestion.
+For template upgrades, follow [Update an existing dashboard](./DASHBOARD.md#update-an-existing-dashboard)
+in the site's original chat. Review the plan before changing local files.
 
 ## Conventions
 
