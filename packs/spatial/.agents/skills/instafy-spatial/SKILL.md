@@ -59,3 +59,15 @@ node "$tool" remove sites/studio selected
 - Room `up` accepts `y` (default SPZ), `-y` (default PLY), `z` or `-z`. Floor is height along that up axis in source units before scaling. Room scale means metres per scan unit. Use `--room-scale` at creation. Use a known reference length to calibrate. Report placement as approximate without one. A splat has no reliable collision surface. Do not promise clearances, occlusion or physical fit.
 - `show` after edits to verify the result. The preview refreshes automatically. Direct edits write to the current machine. Check that the normal workspace save includes the layout before promising it will survive machine replacement. Removal detaches instances and preserves source files.
 - Accept standard SPZ v2–4 without extensions or LOD, or binary little-endian Gaussian PLY, up to 1 million splats and 20 MiB. Use up to 12 static self-contained triangle GLBs, each up to 12 MiB, with simple materials and no textures, external references, compression, rigs or animation. Ask for a compatible export if needed. Prefer small scans for phones.
+
+## Update an existing viewer
+
+For a requested viewer upgrade, return to the chat that owns the site. Check that the current
+layout has been saved in History. Run `node "$tool" plan sites/studio` from the workspace root.
+Show the proposed files and any local edits. Leave conflicts and layouts without a trusted
+`.template.json` untouched. Never invent that file. If the CLI lacks this feature, keep the existing viewer.
+
+After approval of a ready plan, run `node "$tool" apply sites/studio PLAN_ID` with that exact
+plan ID. On an interrupted update, check that the writer has stopped, review the recovery with
+the owner and use `node "$tool" recover sites/studio PLAN_ID` to restore the previous files.
+Plan again after recovery. Reopen the preview and verify the saved layout and poses.

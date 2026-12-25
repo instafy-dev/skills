@@ -1,12 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import { copyViewer } from './template.mjs';
 import { inspectRoom, inspectModel, limits } from './inspect.mjs';
 
-export const viewerFiles = ['index.html', 'viewer.css', 'viewer.js', 'client.js', 'stage.js'];
+export { viewerFiles } from './template.mjs';
 export { limits };
-const template = fileURLToPath(new URL('../viewer/', import.meta.url));
 const modelLimit = 12;
 const axes = ['y', '-y', 'z', '-z'];
 
@@ -92,7 +91,7 @@ export function create(dir, title = 'Room layout') {
   const scene = { version: 1, revision: 0, title: label(title), room: null, models: [], selected: null };
   fs.mkdirSync(dir, { mode: 0o700 });
   fs.mkdirSync(path.join(dir, 'assets'));
-  for (const name of viewerFiles) fs.copyFileSync(path.join(template, name), path.join(dir, name));
+  copyViewer(dir);
   fs.writeFileSync(path.join(dir, 'scene.json'), JSON.stringify(scene, null, 2) + '\n');
   return scene;
 }

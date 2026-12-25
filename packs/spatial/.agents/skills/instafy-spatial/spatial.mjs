@@ -5,7 +5,7 @@ import { parseArgs } from 'node:util';
 
 const commands = {
   create: 0, room: 1, add: 1, move: 1, replace: 2, select: 1,
-  remove: 1, align: 0, show: 0, serve: 0
+  remove: 1, align: 0, show: 0, serve: 0, plan: 0, apply: 1, recover: 1
 };
 const placement = ['x', 'z', 'yaw', 'scale'];
 const alignment = ['floor', 'up', 'scale'];
@@ -40,6 +40,10 @@ function parse(argv) {
 
 async function run() {
   const { command, dir, args: [first, second], options } = parse(process.argv.slice(2));
+  if (['plan', 'apply', 'recover'].includes(command)) {
+    const { updateViewer } = await import('./lib/template.mjs');
+    return updateViewer(dir, command, first);
+  }
   const { create, load, update, readFile, limits } = await import('./lib/layout.mjs');
   const file = (name, kind) => ({ name: path.basename(name), bytes: readFile(name, limits[kind]) });
   if (command === 'serve') {

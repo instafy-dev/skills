@@ -7,6 +7,13 @@ import {
 import { join } from "node:path";
 import { createClient, notionId } from "./notion.mjs";
 
+const files = ["index.html", "board.css", "board.js", "bound.json", "handlers/propose.mjs"];
+// After changing dashboard files, append the new .template.json version from a clean
+// creation here. Keep prior versions in order. Only the last one may be installed by an update.
+const versions = [
+  "75eeb9ac3065937087df8a9bcba57c31b671af093a18b44a946940e3b8b0d0dd", // a6de789
+  "ee97bc19f0c18fae09952dacae09022e8b7bba7bb9f8618626cf34367b32afa4", // aabb8f6
+];
 const template = JSON.parse(regularBytes(join(directory(import.meta.dirname, "dashboard"), "bound.json")));
 const digest = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const fields = template.intents.propose.params.properties;
@@ -60,8 +67,7 @@ function init(root, site) {
   const dir = join(parent, name);
   const source = directory(import.meta.dirname, "dashboard");
   directory(source, "handlers");
-  const files = ["index.html", "board.css", "board.js", "bound.json", "handlers/propose.mjs"];
-  const inputs = files.map(file => ({ file, bytes: regularBytes(join(source, file)) }));
+  const inputs = new Map(files.map(file => [file, regularBytes(join(source, file))]));
   const stage = mkdtempSync(join(parent, ".brief-"));
   try {
     directory(stage, "handlers", true);
@@ -71,11 +77,16 @@ function init(root, site) {
     }
     directory(import.meta.dirname, "dashboard/handlers");
     directory(stage, "handlers");
-    for (const { file, bytes } of inputs) {
+    const hashes = {};
+    for (const file of files.toSorted()) {
+      const bytes = inputs.get(file);
       if (!regularBytes(join(source, file)).equals(bytes) || !regularBytes(join(stage, file)).equals(bytes)) {
         throw new Error("Copy failed verification: " + file);
       }
+      hashes[file] = createHash("sha256").update(bytes).digest("hex");
     }
+    const receipt = { schema: 1, generator: "notion", version: digest(hashes), hashes };
+    writeFileSync(join(stage, ".template.json"), JSON.stringify(receipt, null, 2) + "\n", { flag: "wx" });
     publish(stage, dir);
   } catch (error) {
     rmSync(stage, { recursive: true, force: true });
@@ -122,14 +133,32 @@ function proposals(dir, board) {
   });
 }
 
-export async function dashboard(args, { root = process.cwd(), client = createClient() } = {}) {
+async function updateDashboard(root, [action, site, planId]) {
+  const binder = await import("/opt/instafy-cli/dist/bind/src/template.mjs").catch(error => {
+    if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
+  });
+  if (!binder?.updateTemplate) throw new Error("Updating a dashboard requires a newer Instafy CLI.");
+  return binder.updateTemplate({
+    root, site, source: directory(import.meta.dirname, "dashboard"), generator: "notion",
+    files: files.toSorted(), versions, action, planId
+  });
+}
+
+export async function dashboard(args, { root = process.cwd(), client } = {}) {
   const [command, site, page, decision, key] = args;
   if (command === "init" && args.length === 2) return init(root, site);
+  if (["plan", "apply", "recover"].includes(command)) {
+    if (!site || args.length !== (command === "plan" ? 2 : 3)) {
+      throw new Error("Use plan SITE, apply SITE <plan ID> or recover SITE <plan ID>.");
+    }
+    return updateDashboard(root, args);
+  }
   const review = command === "review";
   const decide = review && args.length === 5 && ["--confirm", "--decline"].includes(decision);
   if (!((review || command === "sync") && args.length === 3) && !decide) {
     throw new Error("Use init SITE, sync SITE PAGE or review SITE PAGE [--confirm KEY | --decline KEY].");
   }
+  client ??= createClient();
   const id = notionId(page);
   const dir = directory(root, site + "/data/records");
   const file = join(dir, "board.json");

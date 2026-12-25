@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { syncBuiltinESMExports } from "node:module";
+import { registerHooks, syncBuiltinESMExports } from "node:module";
 import os from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import test from "node:test";
 import { dashboard } from "../dashboard.mjs";
 import { createClient } from "../notion.mjs";
@@ -287,4 +287,48 @@ test("untrusted records, concurrent decisions and links cannot redirect a write"
   fs.unlinkSync(join(files, "propose.json"));
   fs.symlinkSync(join(files, "board.json"), join(files, "propose.json"));
   await assert.rejects(review(), /regular/);
+});
+
+test("the dashboard receipt records exact bytes and never includes board data", async t => {
+  const { root, run } = await setup(t);
+  const hash = data => createHash("sha256").update(data).digest("hex");
+  const hashes = {};
+  for (const file of ["board.css", "board.js", "bound.json", "handlers/propose.mjs", "index.html"]) {
+    const source = fs.readFileSync(new URL("../dashboard/" + file, import.meta.url));
+    assert.deepEqual(fs.readFileSync(join(root, "brief", file)), source);
+    hashes[file] = hash(source);
+  }
+  const receipt = fs.readFileSync(join(root, "brief/.template.json"));
+  assert.deepEqual(JSON.parse(receipt), { schema: 1, generator: "notion", version: hash(JSON.stringify(hashes)), hashes });
+  await run("sync");
+  assert.deepEqual(fs.readFileSync(join(root, "brief/.template.json")), receipt);
+});
+
+test("dashboard template actions use the installed binder without calling Notion", async t => {
+  const { root, state, client } = await setup(t);
+  state.calls.length = 0;
+  const hook = registerHooks({ resolve(name, context, next) {
+    return next(name === "/opt/instafy-cli/dist/bind/src/template.mjs"
+      ? pathToFileURL(join(root, "binder.mjs")).href : name, context);
+  } });
+  t.after(() => hook.deregister());
+  const invoke = (...args) => dashboard(args, { root, client });
+  await assert.rejects(invoke("plan", "brief"), /requires a newer Instafy CLI/);
+  fs.writeFileSync(join(root, "binder.mjs"), "export function updateTemplate(options) { return options; }");
+  const plan = await invoke("plan", "brief");
+  assert.equal(plan.action, "plan");
+  assert.equal(plan.root, root);
+  assert.equal(plan.site, "brief");
+  assert.equal(plan.generator, "notion");
+  assert.equal(plan.source, join(import.meta.dirname, "../dashboard"));
+  assert.deepEqual(plan.files, ["board.css", "board.js", "bound.json", "handlers/propose.mjs", "index.html"]);
+  const receipt = JSON.parse(fs.readFileSync(join(root, "brief/.template.json")));
+  assert.equal(plan.versions.at(-1), receipt.version);
+  assert.ok(plan.versions.includes("75eeb9ac3065937087df8a9bcba57c31b671af093a18b44a946940e3b8b0d0dd"));
+  for (const action of ["apply", "recover"]) {
+    await assert.rejects(invoke(action, "brief"), /plan ID/);
+    const planId = "c".repeat(64);
+    assert.deepEqual(await invoke(action, "brief", planId), { ...plan, action, planId });
+  }
+  assert.deepEqual(state.calls, []);
 });

@@ -1,0 +1,52 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+
+const source = path.join(import.meta.dirname, '..', 'viewer');
+const generator = 'instafy-spatial';
+export const viewerFiles = ['client.js', 'index.html', 'stage.js', 'viewer.css', 'viewer.js'].sort();
+// After changing viewer files, append the new .template.json version from a clean
+// creation here. Keep prior versions in order. Only the last one may be installed by an update.
+const versions = [
+  'dd1032612d8ec84f444b841cc9747f531b5436f2be55e1a7127f40b8327dd7b4', // b36409b
+  '8ca84e155c999415cad5af4dfc535c9b12a6f524e4cfd514005705273177c40d', // aabb8f6
+];
+
+const hash = data => createHash('sha256').update(data).digest('hex');
+
+function bytes(dir, file) {
+  if (!fs.lstatSync(dir).isDirectory()) throw new Error('Expected a local viewer folder.');
+  const name = path.join(dir, file);
+  const stat = fs.lstatSync(name);
+  if (!stat.isFile() || stat.nlink !== 1) {
+    throw new Error('Expected regular viewer files without links.');
+  }
+  return fs.readFileSync(name, { flag: fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW });
+}
+
+export function copyViewer(dir) {
+  const inputs = viewerFiles.map(file => [file, bytes(source, file)]);
+  for (const [file] of inputs) {
+    fs.copyFileSync(path.join(source, file), path.join(dir, file), fs.constants.COPYFILE_EXCL);
+  }
+  const hashes = {};
+  for (const [file, data] of inputs) {
+    if (!bytes(source, file).equals(data) || !bytes(dir, file).equals(data)) {
+      throw new Error('Copy failed verification: ' + file);
+    }
+    hashes[file] = hash(data);
+  }
+  const receipt = { schema: 1, generator, version: hash(JSON.stringify(hashes)), hashes };
+  fs.writeFileSync(path.join(dir, '.template.json'), JSON.stringify(receipt, null, 2) + '\n', { flag: 'wx' });
+}
+
+// The normal layout commands still work on machines without the optional updater.
+export async function updateViewer(site, action, planId) {
+  const binder = await import('/opt/instafy-cli/dist/bind/src/template.mjs').catch(error => {
+    if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
+  });
+  if (!binder?.updateTemplate) throw new Error('Updating a viewer requires a newer Instafy CLI.');
+  return binder.updateTemplate({
+    root: process.cwd(), site, source, generator, files: viewerFiles, versions, action, planId
+  });
+}
