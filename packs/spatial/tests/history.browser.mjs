@@ -12,7 +12,7 @@ import { spz, triangle } from './fixtures.mjs';
 
 const { chromium, webkit } = createRequire(import.meta.url)('@playwright/test');
 
-async function open(t, engine) {
+async function open(t, engine, { clock = false } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'spatial-history-'));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const dir = path.join(tmp, 'room');
@@ -31,6 +31,7 @@ async function open(t, engine) {
   t.after(() => browser.close());
   const page = await browser.newPage({ hasTouch: true, viewport: { width: 390, height: 640 } });
   page.setDefaultTimeout(7500);
+  if (clock) await page.clock.install();
   await page.goto('http://127.0.0.1:' + server.address().port + '/');
   await page.locator('#angle').getByText('30°').waitFor();
   return { page, dir, restore: () => fs.writeFileSync(file, original), move };
@@ -72,6 +73,28 @@ for (const engine of [webkit, chromium]) {
     await page.locator('#left').tap();
     await page.locator('#angle').getByText('105°').waitFor();
     assert.equal(load(dir).models[0].yaw, 105);
+  });
+
+  test(engine.name() + ' follows a restore even when an earlier read stalls', { timeout: 30000 }, async t => {
+    const { page, dir, restore, move } = await open(t, engine, { clock: true });
+    await page.locator('#editModel').tap();
+    const field = page.locator('#editor input[name=x]');
+    await field.fill('2');
+    const release = await holdPoll(t, page);
+    // Keep the old response outstanding through the next successful read.
+    await page.clock.fastForward(15000);
+    await (await page.waitForResponse('**/scene.json')).finished();
+    assert.equal(await field.inputValue(), '2');
+    assert.equal(await field.isVisible(), true);
+    restore();
+    const latest = move(75);
+    await page.locator('#angle').getByText('75°').waitFor();
+    assert.equal(await field.isVisible(), false);
+    release();
+    await page.locator('#left').tap();
+    await page.locator('#angle').getByText('90°').waitFor();
+    assert.equal(load(dir).revision, latest.revision + 1);
+    assert.equal(load(dir).models[0].yaw, 90);
   });
 
   test(engine.name() + ' refuses an unseen edit with the same revision and ignores a late poll', { timeout: 30000 }, async t => {
