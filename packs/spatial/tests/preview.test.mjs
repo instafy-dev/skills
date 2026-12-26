@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { buffer } from 'node:stream/consumers';
 import test from 'node:test';
-import { create, load } from '../.agents/skills/instafy-spatial/lib/layout.mjs';
+import { create, load, update } from '../.agents/skills/instafy-spatial/lib/layout.mjs';
 import { preview } from '../.agents/skills/instafy-spatial/lib/preview.mjs';
 import { gaussianPly, spz, triangle } from './fixtures.mjs';
 
@@ -96,6 +96,35 @@ test('imports, saves an edit, reports stale revisions and serves only current as
   assert.equal(removed.selected, null);
   await request('/' + seat.url, { status: 404 });
   assert.deepEqual((await request('/' + first.room.url)).data, scan);
+});
+
+test('a reused revision cannot overwrite another pose or add a stale upload', async t => {
+  const writes = [];
+  const { dir, port, request } = await open(t, { edit: true, noteWrite: file => writes.push(file) });
+  const scene = update(dir, { type: 'add' }, { name: 'chair.glb', bytes: triangle() });
+  const file = path.join(dir, 'scene.json');
+  const original = fs.readFileSync(file);
+  const move = { type: 'move', id: scene.selected, yaw: 30 };
+  update(dir, move);
+  const read = async () => {
+    const res = await fetch('http://127.0.0.1:' + port + '/scene.json');
+    assert.deepEqual(await res.json(), { ...load(dir), readOnly: false });
+    return res.headers.get('x-spatial-revision');
+  };
+  const stale = await read();
+  assert.match(stale, /^2:[a-f0-9]{64}$/);
+  fs.writeFileSync(file, original);
+  const current = update(dir, { ...move, yaw: 75 });
+  const fresh = await read();
+  assert.notEqual(fresh, stale);
+  await request('/edit', { body: move, revision: stale, status: 409 });
+  await request('/import/room?name=stale.spz', { body: spz(3), revision: stale, status: 409 });
+  assert.deepEqual(load(dir), current);
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'assets')), [path.basename(scene.models[0].url)]);
+  assert.deepEqual(writes, []);
+  const saved = await request('/edit', { body: move, revision: fresh });
+  assert.equal(saved.models[0].yaw, 30);
+  assert.deepEqual(writes, [file]);
 });
 
 test('a registered private preview reads and updates the same layout', async t => {

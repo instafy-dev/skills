@@ -15,6 +15,7 @@ const versions = [
   'f8222fdc7eaabe7a10197d3888ac71a8931b2cecaff887405cc21fd7708c8cfa', // first floor tap after upload
   '925bfdd3ff68686e3c541cbf4b5a9a9c7dfef8c2fed74197dc41b829835a2fca', // scale feedback above the keyboard
   '565f51939eff2442fd0054efc72f6697ea64e57a1566b124120fe3bed67e77ad', // keep scale and range on one line
+  '3e8de0b1f0ee00990fce7b74a041fb2cd462a2c48413f3b471c874ca5e6fd7b0', // live edits after a history restore
 ];
 
 const hash = data => createHash('sha256').update(data).digest('hex');
