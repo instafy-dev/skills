@@ -18,12 +18,17 @@ function accept(scene, tag) {
 
 export function watchScene(onScene, onError) {
   receive = onScene;
-  let closed = false, previousError;
+  let closed = false, previousError, pending, next;
   async function poll() {
     const started = writes;
+    let deadline;
     try {
       if (busy || (document.hidden && previous !== undefined)) return;
-      const response = await fetch('./scene.json', { cache: 'no-store' });
+      // A stalled response after a restart must not block all later edits.
+      // Keep the deadline through the body read, even after a successful status.
+      pending = new AbortController();
+      deadline = setTimeout(() => pending.abort(), 15000);
+      const response = await fetch('./scene.json', { cache: 'no-store', signal: pending.signal });
       if (!response.ok) throw new Error('Can’t reach the layout. Reopen this preview if the machine stopped.');
       const scene = await response.json();
       if (closed || started !== writes) return;
@@ -31,14 +36,21 @@ export function watchScene(onScene, onError) {
       previousError = undefined;
     } catch (error) {
       if (closed || started !== writes) return;
-      if (previousError !== error.message) onError(error);
-      previousError = error.message;
+      const failure = pending?.signal.aborted ? new Error('The last layout check timed out. Retrying automatically.') : error;
+      if (previousError !== failure.message) onError(failure);
+      previousError = failure.message;
     } finally {
-      if (!closed) setTimeout(poll, 2500);
+      clearTimeout(deadline);
+      pending = undefined;
+      if (!closed) next = setTimeout(poll, 2500);
     }
   }
   poll();
-  return () => { closed = true; };
+  return () => {
+    closed = true;
+    clearTimeout(next);
+    pending?.abort();
+  };
 }
 
 async function save(path, body, progress) {
