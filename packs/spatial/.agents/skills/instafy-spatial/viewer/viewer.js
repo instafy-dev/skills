@@ -11,10 +11,12 @@ const input = byId('file');
 let state, stage, sending, timer, placing, draft, localSelection;
 let showRoom = true, showGrid = true, failed = false;
 
-function notify(message, error = false) {
+function notify(message, kind = 'info') {
   clearTimeout(timer);
   const notice = byId('notice');
+  const error = kind === 'error';
   notice.classList.toggle('error', error);
+  notice.classList.toggle('success', kind === 'success');
   notice.hidden = !message;
   notice.textContent = message;
   if (message) timer = setTimeout(() => { notice.hidden = true; }, error ? 8000 : 4000);
@@ -45,6 +47,8 @@ function toggleRoom(show) {
 }
 
 function placeMode(enable) {
+  // Uncover the floor immediately after an upload without hiding warnings.
+  if (enable && byId('notice').classList.contains('success')) notify('');
   placing = enable;
   byId('placement').hidden = !enable;
   byId('actions').hidden = enable || state.readOnly || !selected();
@@ -100,7 +104,7 @@ function show(next) {
 function busy(value) {
   sending = value;
   for (const id of ['start', 'add', 'clear', 'models', 'left', 'right', 'editModel', 'place', 'align']) {
-    byId(id).disabled = value;
+    byId(id).disabled = value || (id === 'place' && !stage);
   }
 }
 
@@ -111,7 +115,7 @@ async function save(task) {
     await task();
   } catch (error) {
     show(state);
-    notify(error.message || 'Couldn’t save. Try again.', true);
+    notify(error.message || 'Couldn’t save. Try again.', 'error');
   } finally { busy(false); }
 }
 
@@ -269,11 +273,11 @@ for (const kind of ['model', 'room']) {
       if (!file || !importer.open) return;
       importer.close();
       const limit = kind === 'room' ? 20 : 12;
-      if (!file.size || file.size > limit * 1024 * 1024) return notify('Choose a file up to ' + limit + ' MiB.', true);
+      if (!file.size || file.size > limit * 1024 * 1024) return notify('Choose a file up to ' + limit + ' MiB.', 'error');
       void save(async () => {
         notify('Uploading…');
         await uploadFile(kind, file, value => notify('Uploading · ' + Math.round(100 * value) + '%'));
-        notify('Added to the layout.');
+        notify('Added to the layout.', 'success');
       });
     };
     input.click();
@@ -285,16 +289,19 @@ function unavailable() {
   byId('tools').hidden = true;
   byId('place').hidden = true;
   byId('summary').textContent = '3D preview unavailable';
-  notify('3D preview unavailable. Reopen this layout in a browser with WebGL 2.', true);
+  notify('3D preview unavailable. Reopen this layout in a browser with WebGL 2.', 'error');
 }
 
-const stop = watchScene(show, error => notify(error.message, true));
+const stop = watchScene(show, error => notify(error.message, 'error'));
 import('./stage.js').then(({ createStage }) => {
   stage = createStage(canvas, {
     select: choose, place: (x, z) => move({ x, z }), failed: unavailable, notify,
   });
   stage.grid(showGrid);
-  if (state) stage.sync(state);
+  if (state) {
+    stage.sync(state);
+    if (!sending) busy(false);
+  }
 }).catch(unavailable);
 window.addEventListener('pagehide', event => {
   if (!event.persisted) {
