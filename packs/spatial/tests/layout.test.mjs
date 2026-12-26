@@ -53,6 +53,87 @@ test('restart between commands, place a second instance and replace just the sel
   assert.deepEqual(fs.readFileSync(path.join(dir, first.models[0].url)), original);
 });
 
+test('resolve a saved instance by bytes and replace just that copy after a restart', t => {
+  const { dir, write, run } = workspace(t);
+  const original = triangle();
+  const revised = triangle(doc => { doc.nodes[1].scale[0] = 4; });
+  write('old.glb', original);
+  const first = run('create', '--model', 'old.glb');
+  run('add', 'old.glb', '--x', '2', '--z', '-1', '--yaw', '45', '--scale', '1.2');
+  // Existing layouts persist a display label and asset, no editable source path.
+  fs.unlinkSync(path.join(dir, '.template.json'));
+  write('old.glb', revised);
+  write('table.glb', original);
+  const { model, glb, expect } = run('source', 'selected');
+  assert.equal(glb, 'table.glb');
+  assert.equal(model.id, run('show').selected);
+  assert.throws(() => run('replace', first.selected, 'old.glb', '--expect', expect), /changed/);
+  write('table-v2.glb', revised);
+  const next = run('replace', model.id, 'table-v2.glb', '--expect', expect);
+  assert.deepEqual(next.models[0], first.models[0]);
+  assert.deepEqual(next.models[1], { ...model, name: 'table-v2.glb', url: next.models[1].url, bounds: next.models[1].bounds });
+  assert.deepEqual(fs.readFileSync(path.join(dir, next.models[1].url)), revised);
+  assert.deepEqual(fs.readFileSync(path.join(dir, model.url)), original);
+  assert.deepEqual(fs.readFileSync(path.resolve(dir, '../../table.glb')), original);
+  assert.equal(run('source', 'selected', '--glb', 'table-v2.glb').glb, 'table-v2.glb');
+});
+
+test('wait for an explicit source when absent or ambiguous, without recursing or following links', t => {
+  const { dir, write, run } = workspace(t);
+  const root = path.resolve(dir, '../..');
+  fs.mkdirSync(path.join(root, 'models'));
+  write('models/seat.glb', triangle());
+  run('create', '--model', 'models/seat.glb');
+  fs.symlinkSync('models/seat.glb', path.join(root, 'seat.glb'));
+  fs.linkSync(path.join(root, 'models/seat.glb'), path.join(root, 'linked.glb'));
+  assert.equal(run('source', 'selected').reason, 'missing');
+  for (const glb of ['seat.glb', 'linked.glb', 'models/seat.glb', '../seat.glb']) {
+    assert.throws(() => run('source', 'selected', '--glb', glb), /matching root GLB/);
+  }
+  write('one.glb', triangle());
+  write('two.glb', triangle());
+  const ambiguous = run('source', 'selected');
+  assert.equal(ambiguous.reason, 'ambiguous');
+  assert.equal(ambiguous.expect, undefined);
+  assert.ok(run('source', 'selected', '--glb', 'one.glb').expect);
+  run('select', 'none');
+  assert.throws(() => run('source', 'selected'), /No selection/);
+});
+
+test('a bounded search never presents a partial match as unique', t => {
+  const { write, run } = workspace(t);
+  write('model.glb', triangle());
+  run('create', '--model', 'model.glb');
+  for (let i = 0; i < 1024; ++i) write('note-' + i, '');
+  const result = run('source', 'selected');
+  assert.equal(result.reason, 'limit');
+  assert.equal(result.expect, undefined);
+  assert.equal(run('source', 'selected', '--glb', 'model.glb').glb, 'model.glb');
+});
+
+test('checked replace stops on changed source, asset, selection or same-revision History restore', t => {
+  const { dir, write, run } = workspace(t);
+  const changed = triangle(doc => { doc.nodes[1].scale[0] = 4; });
+  write('a.glb', triangle());
+  write('next.glb', changed);
+  const first = run('create', '--model', 'a.glb');
+  const scene = run('add', 'a.glb');
+  const { model, expect } = run('source', 'selected');
+  const replace = () => run('replace', model.id, 'next.glb', '--expect', expect);
+  write('a.glb', changed);
+  assert.throws(replace, /matching root GLB/);
+  write('a.glb', triangle());
+  fs.writeFileSync(path.join(dir, model.url), changed);
+  assert.throws(replace, /asset/);
+  fs.writeFileSync(path.join(dir, model.url), triangle());
+  run('select', first.selected);
+  assert.throws(replace, /changed/);
+  fs.writeFileSync(path.join(dir, 'scene.json'), JSON.stringify({ ...scene, title: 'Restored' }));
+  assert.throws(replace, /changed/);
+  assert.equal(run('show').title, 'Restored');
+  assert.equal(fs.readdirSync(path.join(dir, 'assets')).length, 1);
+});
+
 test('reject partial creation and preserve the last good layout on a failed edit', t => {
   const { dir, write, run } = workspace(t);
   write('scan.PLY', gaussianPly());

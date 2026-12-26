@@ -15,7 +15,7 @@ Ask “Open an editable room layout for me. I have a scan and a Blender model.�
 
 1. Open the private preview. Use **Add a file** or **+** and choose a room scan. Add a GLB the same way. You can also ask for a Blender model already in the space by name.
 2. Orbit with one finger and pinch to zoom. Choose **Align floor** to set the up axis, floor height and scale. The floor grid helps line up the scan.
-3. Pick the object, choose **Place** and tap the floor. Turn it in 15° steps or use exact values. Try “Rotate this another 30 degrees” in chat. Ask Blender to change a part, then ask Spatial to replace that instance to keep its placement.
+3. Pick the object, choose **Place** and tap the floor. Turn it in 15° steps or use exact values. Try “Rotate this another 30 degrees” in chat. For a model created in this space, try “Round the corners and make the legs dark green. Leave it where it is.” Keep the original GLB at the top level of the space with its editable Blender files. Spatial checks which copy you selected and keeps its placement when replacing the model.
 
 Use scans you have permission to bring into the space. The preview defaults to view-only. Direct editing lets anyone who can open the preview change the layout and upload files. Keep this mode for personal spaces. Files and prior copies remain in the workspace after removing a model from the layout. On current hosted machines Instafy batches changes for the next workspace save. Allow a few seconds after editing before stopping the machine. On other installations changes stay in local files.
 

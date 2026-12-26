@@ -1,7 +1,7 @@
 ---
 name: instafy-spatial
 description: Import an existing Gaussian room scan, place Blender GLBs on its floor, and keep editing the same layout in a private Instafy preview and chat.
-routing_keywords: instafy-spatial, gaussian splat, room scan, spatial layout, place furniture, scanned room, .spz, gaussian ply
+routing_keywords: instafy-spatial, gaussian splat, room scan, spatial layout, place furniture, try some furniture, scanned room, .spz, gaussian ply
 ---
 
 # Instafy Spatial
@@ -24,7 +24,7 @@ Choose a new short folder name once. Quote file paths. Omit `--room` or `--model
 Use an empty layout only when opening it for uploads.
 
 ```sh
-node .agents/skills/instafy-spatial/spatial.mjs create sites/studio --title "Studio" --room scans/studio.spz --model models/stool.glb
+node .agents/skills/instafy-spatial/spatial.mjs create sites/studio --title "Studio" --room scans/studio.spz --model stool.glb
 cd sites/studio
 instafy preview open --title "Studio" --serve-cmd "node ../../.agents/skills/instafy-spatial/spatial.mjs serve . --port {port}" --start --no-thumbnail --json
 ```
@@ -38,8 +38,9 @@ If rendering fails, check `show` and report what you could verify. Full 3D needs
 ## Follow-up edits
 
 Run `show` first. In edit mode the preview writes selection and poses into this layout, so “move this”
-uses `selected`. In read-only mode picking is local. Respect an explicit name or ID, and ask if ambiguous.
-Use the actual ID when multiple copies share a file. Reread on conflict. Never replace a folder to update
+uses `selected`. In read-only mode picking is local. With multiple instances confirm the ID before
+editing, even if an old selection is saved. The viewer can orbit. For “right”, clarify the direction
+if the axis is unclear. Use the actual ID. Reread on conflict. Never replace a folder to update
 a layout. Examples below are alternatives, each from the workspace root.
 
 ```sh
@@ -47,10 +48,9 @@ tool=.agents/skills/instafy-spatial/spatial.mjs
 node "$tool" show sites/studio
 node "$tool" room sites/studio scans/studio.spz --up y --floor -1.4 --scale 1
 node "$tool" align sites/studio --up -y --floor 0 --scale 0.5
-node "$tool" add sites/studio models/lamp.glb --x 0.8 --z -1
+node "$tool" add sites/studio lamp.glb --x 0.8 --z -1
 node "$tool" select sites/studio m-0123456789ab
 node "$tool" move sites/studio selected --x 0.35 --z -0.5 --yaw 30 --scale 1.1
-node "$tool" replace sites/studio selected models/lamp-v2.glb
 node "$tool" remove sites/studio selected
 ```
 
@@ -59,6 +59,29 @@ node "$tool" remove sites/studio selected
 - Room `up` accepts `y` (default SPZ), `-y` (default PLY), `z` or `-z`. Floor is height along that up axis in source units before scaling. Room scale means metres per scan unit. Use `--room-scale` at creation. Use a known reference length to calibrate. Report placement as approximate without one. A splat has no reliable collision surface. Do not promise clearances, occlusion or physical fit.
 - `show` after edits to verify the result. The preview refreshes automatically. Direct edits write to the current machine. Check that the normal workspace save includes the layout before promising it will survive machine replacement. Removal detaches instances and preserves source files.
 - Accept standard SPZ v2–4 without extensions or LOD, or binary little-endian Gaussian PLY, up to 1 million splats and 20 MiB. Use up to 12 static self-contained triangle GLBs, each up to 12 MiB, with simple materials and no textures, external references, compression, rigs or animation. Ask for a compatible export if needed. Prefer small scans for phones.
+
+## Change an object or see it in AR
+
+For a new object, have `instafy-blender` build it at the requested dimensions with `placement`
+for floor contact. Use `add` with its root GLB at instance scale 1. Check width, depth and height
+from `bounds.max - bounds.min` in X, Z, Y order. Placed lengths equal file lengths times
+`model.scale`. If scale differs from 1, clarify which size to change before an absolute resize.
+
+1. For a placed object, run `node "$tool" source sites/studio selected` or use the requested ID.
+   The result identifies a whole instance. It checks the saved asset against GLBs at the workspace
+   root by bytes. For edits, on `missing` ask for the editable original. On `ambiguous` or `limit`, confirm
+   the intended save and repeat with `--glb table.glb`. Never rely on a display name.
+2. For shape or material edits, follow `instafy-blender` with the matched `glb`. Verify its trusted
+   scene record and Blender file before revising. Use named parts and save a new version.
+   Run `node "$tool" replace sites/studio MODEL_ID table-v2.glb --expect TOKEN` with the original
+   `model.id` and `expect` from step 1. This keeps placement and changes only that copy. If the
+   layout or source changed, stop and check again with the person. Verify the result with
+   `node "$tool" source sites/studio MODEL_ID --glb table-v2.glb`.
+3. For AR, give the latest verified GLB path in single backticks, e.g. `table-v2.glb`. For an
+   upload without a root match, use the layout folder followed by `model.url`. On supported
+   phones the person taps **View in AR** in Instafy. It opens the object at the file's scale,
+   independent of the room and placement. If `model.scale` differs from 1, explain the difference
+   and confirm the intended dimensions before offering an actual-size preview.
 
 ## Update an existing viewer
 
