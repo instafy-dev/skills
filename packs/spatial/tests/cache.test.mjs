@@ -122,3 +122,20 @@ test('concurrent starts recover from an incomplete cache without replacing live 
   assert.equal(await load('next'), a);
   assert.equal(calls().length, count);
 });
+
+test('a zero-byte renderer file triggers a fresh install without disturbing the old one', posix, async t => {
+  const { load, calls } = fixture(t);
+  const old = await load('first');
+  // Replace only the fixture link with a private copy before damaging a file.
+  fs.unlinkSync(old);
+  fs.cpSync(modules, old, { recursive: true, dereference: true });
+  const loader = 'three/examples/jsm/loaders/GLTFLoader.js';
+  fs.truncateSync(path.join(old, loader));
+
+  const next = await load('second');
+  assert.notEqual(next, old);
+  assert.equal(fs.statSync(path.join(old, loader)).size, 0);
+  assert.ok(fs.statSync(path.join(next, loader)).size > 0);
+  assert.equal(await load('third'), next);
+  assert.equal(calls().length, 2);
+});

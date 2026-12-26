@@ -17,8 +17,10 @@ export const vendors = new Map([
 ]);
 
 function ready(dir) {
-  return [...vendors.values()].every(file =>
-    fs.statSync(path.join(dir, 'node_modules', file), { throwIfNoEntry: false })?.isFile());
+  return [...vendors.values()].every(file => {
+    const stat = fs.statSync(path.join(dir, 'node_modules', file), { throwIfNoEntry: false });
+    return stat?.isFile() && stat.size > 0;
+  });
 }
 
 // Local development can still use npm ci in the checkout. Skip stale installs
