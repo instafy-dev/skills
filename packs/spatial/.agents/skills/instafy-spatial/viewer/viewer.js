@@ -58,7 +58,7 @@ function placeMode(enable) {
 
 function show(next) {
   const changedRoom = !state || state.room?.url !== next.room?.url;
-  const stale = draft && draft.revision !== next.revision;
+  const stale = draft && draft.scene !== next;
   if (stale) {
     discard();
     editor.close();
@@ -145,7 +145,7 @@ function openEditor(dialog) {
   placeMode(false);
   const model = selected();
   const values = dialog === editor ? model : state.room;
-  draft = { revision: state.revision, dialog };
+  draft = { scene: state, dialog };
   for (const field of dialog.querySelectorAll('input,select')) field.value = values[field.name];
   if (dialog === editor) {
     byId('editTitle').textContent = model.name;
@@ -223,7 +223,7 @@ function connect(dialog) {
   };
   form.onsubmit = event => {
     event.preventDefault();
-    if (!draft || draft.revision !== state.revision) return;
+    if (!draft || draft.scene !== state) return;
     const change = values();
     discard();
     dialog.close();

@@ -2,7 +2,7 @@ import http from 'node:http';
 import path from 'node:path';
 import os from 'node:os';
 import { modules, vendors } from './dependencies.mjs';
-import { limits, load, readFile, update, viewerFiles } from './layout.mjs';
+import { limits, load, readFile, revisionTag, update, viewerFiles } from './layout.mjs';
 
 // Only loopback and the private preview registered by the CLI for this port.
 // The preview broker checks membership. There is no public serving mode.
@@ -56,14 +56,20 @@ export function preview(dir, { edit = false, noteWrite, registry = path.join(os.
       ensure(allowed(host, req.socket.localPort, registry), 403, 'Use the private preview.');
       const url = new URL(req.url, 'http://localhost');
       const route = url.pathname;
-      const send = scene => json({ ...scene, readOnly: !edit });
+      const send = scene => {
+        res.setHeader('X-Spatial-Revision', revisionTag(scene));
+        json({ ...scene, readOnly: !edit });
+      };
       if (req.method === 'POST') {
         ensure(edit, 403, 'This layout is view only.');
         const origin = req.headers.origin;
         ensure((origin === 'https://' + host || origin === 'http://' + host) &&
           (!req.headers['sec-fetch-site'] || req.headers['sec-fetch-site'] === 'same-origin'), 403, 'Use the layout page.');
-        const revision = Number(req.headers['x-spatial-revision']);
-        ensure(Number.isSafeInteger(revision) && revision >= 0, 400, 'Missing scene revision.');
+        // Earlier generated viewers send only the numeric revision.
+        const tag = req.headers['x-spatial-revision'];
+        ensure(/^\d+(?::[a-f0-9]{64})?$/.test(tag) && Number.isSafeInteger(Number(tag.split(':')[0])),
+          400, 'Missing scene revision.');
+        const revision = tag.includes(':') ? tag : Number(tag);
         ensure(!saving, 409, 'Another change is in progress. Try again.');
         saving = true;
         try {

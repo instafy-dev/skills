@@ -44,7 +44,7 @@ async function run() {
     const { updateViewer } = await import('./lib/template.mjs');
     return updateViewer(dir, command, first);
   }
-  const { create, load, update, readFile, limits } = await import('./lib/layout.mjs');
+  const { create, load, update, revisionTag, readFile, limits } = await import('./lib/layout.mjs');
   const file = (name, kind) => ({ name: path.basename(name), bytes: readFile(name, limits[kind]) });
   if (command === 'serve') {
     const { port, edit } = options;
@@ -90,7 +90,7 @@ async function run() {
   const id = first === 'selected' ? scene.selected : first === 'none' && command === 'select' ? null : first;
   if (first === 'selected' && !id) throw new Error('No selection. Ask which model to use.');
   return update(dir, { type: command, id, ...options },
-    command === 'replace' ? file(second, 'model') : undefined, scene.revision);
+    command === 'replace' ? file(second, 'model') : undefined, revisionTag(scene));
 }
 
 try {

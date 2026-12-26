@@ -154,6 +154,12 @@ function apply(dir, scene, action, file, writes) {
   }
 }
 
+// History can restore an older counter and the next edit can reuse a number.
+// Bind the preview's precondition to the scene without changing saved layouts.
+export function revisionTag(scene) {
+  return scene.revision + ':' + createHash('sha256').update(JSON.stringify(scene)).digest('hex');
+}
+
 // Chat and direct manipulation can race. Acquire the lock before checking
 // the version, and publish the next complete scene with one atomic rename.
 export function update(dir, action, file, revision, noteWrite) {
@@ -165,7 +171,7 @@ export function update(dir, action, file, revision, noteWrite) {
   }
   try {
     const scene = load(dir);
-    if (revision !== undefined && revision !== scene.revision) {
+    if (revision !== undefined && revision !== scene.revision && revision !== revisionTag(scene)) {
       throw Object.assign(new Error('The layout changed. Check the current version and try again.'), { status: 409 });
     }
     const writes = [];
