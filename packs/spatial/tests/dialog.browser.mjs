@@ -38,14 +38,24 @@ for (const engine of [webkit, chromium]) test(engine.name() + ' keeps the focuse
     const field = frame.locator('dialog[open] input[name="' + name + '"]');
     await field.fill('-2.5');
     await field.evaluate(input => input.select());
-    await resize(91);
-    // Measure before a Playwright action can scroll the field into view.
-    assert.equal(await field.evaluate(input => {
-      const panel = input.closest('dialog').getBoundingClientRect();
-      const rect = input.getBoundingClientRect();
-      return input === document.activeElement && input.value === '-2.5' &&
-        rect.top >= panel.top && rect.bottom <= panel.bottom;
-    }), true, name);
+    // A landscape keyboard can leave less room than a 44px control. Measure
+    // the text line before a Playwright action can scroll it into view.
+    for (const height of [91, 77, 29, 77, 40, 65, 90, 91]) {
+      await resize(height);
+      assert.equal(await field.evaluate(input => {
+        const dialog = input.closest('dialog');
+        const panel = dialog.getBoundingClientRect();
+        const rect = input.getBoundingClientRect();
+        const center = rect.y + rect.height / 2;
+        const line = parseFloat(getComputedStyle(input).lineHeight);
+        const half = (innerHeight >= rect.height ? rect.height : line) / 2;
+        // A fractional field position can round to a whole pixel when scrolled.
+        return input === document.activeElement && input.value === '-2.5' &&
+          document.elementFromPoint(rect.x + rect.width / 2, center) === input &&
+          Math.round(center - half) >= Math.max(0, panel.top + dialog.clientTop) &&
+          Math.round(center + half) <= Math.min(innerHeight, panel.bottom - dialog.clientTop);
+      }), true, name + ' at ' + height + 'px');
+    }
     // Typing replaces the selection even after the host has resized the frame.
     await page.keyboard.type('8');
     assert.equal(await field.inputValue(), '8');

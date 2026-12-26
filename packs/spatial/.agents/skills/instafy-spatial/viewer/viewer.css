@@ -124,6 +124,9 @@ dialog input:invalid {border-color:var(--danger)}
   dialog label {gap:2px;line-height:1.2}
   dialog :is(input,select):focus-visible {outline-offset:0}
 }
+@media(max-height:90px) {
+  #editor,#calibration {margin-block:0;max-height:100%;padding-block:0}
+}
 @media(min-width:700px) {
   #calibration,#editor {margin-left:var(--inset)}
 }
