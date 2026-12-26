@@ -5,13 +5,14 @@ import { parseArgs } from 'node:util';
 
 const commands = {
   create: 0, room: 1, add: 1, move: 1, replace: 2, select: 1,
-  remove: 1, align: 0, show: 0, serve: 0, plan: 0, apply: 1, recover: 1
+  remove: 1, align: 0, show: 0, source: 1, serve: 0, plan: 0, apply: 1, recover: 1
 };
 const placement = ['x', 'z', 'yaw', 'scale'];
 const alignment = ['floor', 'up', 'scale'];
 const flags = {
   create: ['title', 'room', 'model', 'floor', 'up', 'room-scale', ...placement],
-  room: alignment, align: alignment, add: placement, move: placement, serve: ['port','edit']
+  room: alignment, align: alignment, add: placement, move: placement, serve: ['port','edit'],
+  source: ['glb'], replace: ['expect']
 };
 
 function parse(argv) {
@@ -44,7 +45,7 @@ async function run() {
     const { updateViewer } = await import('./src/template.mjs');
     return updateViewer(dir, command, first);
   }
-  const { create, load, update, revisionTag, readFile, limits } = await import('./src/layout.mjs');
+  const { create, load, update, revisionTag, readFile, limits, source } = await import('./src/layout.mjs');
   const file = (name, kind) => ({ name: path.basename(name), bytes: readFile(name, limits[kind]) });
   if (command === 'serve') {
     const { port, edit } = options;
@@ -89,6 +90,7 @@ async function run() {
   const scene = load(dir);
   const id = first === 'selected' ? scene.selected : first === 'none' && command === 'select' ? null : first;
   if (first === 'selected' && !id) throw new Error('No selection. Ask which model to use.');
+  if (command === 'source') return source(dir, scene, id, options.glb);
   return update(dir, { type: command, id, ...options },
     command === 'replace' ? file(second, 'model') : undefined, revisionTag(scene));
 }

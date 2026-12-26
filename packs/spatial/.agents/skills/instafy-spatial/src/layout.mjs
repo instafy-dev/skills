@@ -122,6 +122,44 @@ function importAsset(dir, kind, file, writes) {
   return { name, url, ...metadata };
 }
 
+// A layout stores a display name and its own copy. Only a byte match can
+// identify a possible original. Blender verifies the editable scene separately.
+export function source(dir, scene, id, glb) {
+  const model = scene.models.find(m => m.id === id);
+  requireValue(model, 'Choose an existing model ID.');
+  const bytes = readFile(path.join(dir, model.url), limits.model);
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  requireValue(model.url === 'assets/' + digest + '.glb', 'The saved model asset has changed.');
+
+  function candidate(name) {
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,76}\.glb$/.test(name)) return false;
+    const stat = fs.lstatSync(name, { throwIfNoEntry: false });
+    return stat?.isFile() && stat.nlink === 1 && stat.size === bytes.length;
+  }
+  if (glb !== undefined) {
+    requireValue(candidate(glb) && readFile(glb, limits.model).equals(bytes), 'Choose a matching root GLB.');
+  } else {
+    // Bound both the directory walk and the bytes read. Never infer a unique
+    // match from a partial search. An explicit --glb skips discovery entirely.
+    const root = fs.opendirSync('.');
+    let entries = 0, compared = 0;
+    try {
+      for (let item; (item = root.readSync());) {
+        if (++entries > 1024) return { model, reason: 'limit' };
+        if (!item.isFile() || !candidate(item.name)) continue;
+        compared += bytes.length;
+        if (compared > 64 * 1024 ** 2) return { model, reason: 'limit' };
+        if (!readFile(item.name, limits.model).equals(bytes)) continue;
+        if (glb) return { model, reason: 'ambiguous' };
+        glb = item.name;
+      }
+    } finally { root.closeSync(); }
+    if (!glb) return { model, reason: 'missing' };
+  }
+  const key = JSON.stringify([path.relative('.', dir), revisionTag(scene), id, glb]);
+  return { model, glb, expect: glb + ':' + createHash('sha256').update(key).digest('hex') };
+}
+
 function apply(dir, scene, action, file, writes) {
   const { type, id } = action;
   if (type === 'room') {
@@ -147,8 +185,13 @@ function apply(dir, scene, action, file, writes) {
       if (scene.selected === id) scene.selected = null;
       return;
     }
-    if (type === 'replace') Object.assign(model, importAsset(dir, 'model', file, writes));
-    else if (type === 'move') adjust(model, action, ['x','z','yaw','scale']);
+    if (type === 'replace') {
+      if (action.expect !== undefined) {
+        const checked = source(dir, scene, id, action.expect.split(':')[0]);
+        requireValue(checked.expect === action.expect, 'The layout or selection changed. Review it before replacing.');
+      }
+      Object.assign(model, importAsset(dir, 'model', file, writes));
+    } else if (type === 'move') adjust(model, action, ['x','z','yaw','scale']);
     else requireValue(type === 'select', 'Unknown layout action.');
     scene.selected = id;
   }
