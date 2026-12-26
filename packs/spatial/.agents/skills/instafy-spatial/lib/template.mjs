@@ -10,6 +10,7 @@ export const viewerFiles = ['client.js', 'index.html', 'stage.js', 'viewer.css',
 const versions = [
   'dd1032612d8ec84f444b841cc9747f531b5436f2be55e1a7127f40b8327dd7b4', // b36409b
   '8ca84e155c999415cad5af4dfc535c9b12a6f524e4cfd514005705273177c40d', // aabb8f6
+  'b15ff0b7a72b1e1d0cd305dd192b7526faf4d8d2d593005b579386de883a0ac4', // short landscape keyboards
 ];
 
 const hash = data => createHash('sha256').update(data).digest('hex');
