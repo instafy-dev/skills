@@ -91,7 +91,11 @@
         <label>X position (m)<input name="x" type="number" step="any" min="-10000" max="10000" required></label>
         <label>Z position (m)<input name="z" type="number" step="any" min="-10000" max="10000" required></label>
         <label>Rotation (°)<input name="yaw" type="number" step="any" min="-180" max="180" required></label>
-        <label>Scale factor<input name="scale" type="number" step="any" min="0.0001" max="1000" required></label>
+        <label>
+          <span id="modelScale">Scale factor</span>
+          <input name="scale" type="number" step="any" min="0.0001" max="1000" required aria-labelledby="modelScale" aria-describedby="modelRange">
+          <span class="danger" id="modelRange" role="status">Use 0.0001–1000</span>
+        </label>
       </div>
       <p id="dimensions"></p>
       <div class="row"><button id="remove" class="danger" type="button">Remove</button><button class="primary">Apply changes</button></div>
@@ -103,7 +107,11 @@
       <p>Match the room floor to the grid. Raising the floor value lowers the scan. Models stay in place.</p>
       <div class="fields">
         <label>Up axis<select name="up"><option value="y">Y</option><option value="z">Z</option><option value="-y">−Y</option><option value="-z">−Z</option></select></label>
-        <label>Metres per unit<input name="scale" type="number" step="any" min="0.0001" max="1000" required></label>
+        <label>
+          <span id="roomScale">Metres per unit</span>
+          <input name="scale" type="number" step="any" min="0.0001" max="1000" required aria-labelledby="roomScale" aria-describedby="roomRange">
+          <span class="danger" id="roomRange" role="status">Use 0.0001–1000</span>
+        </label>
       </div>
       <div class="row">
         <label>Floor in scan units<input name="floor" type="number" step="any" min="-10000" max="10000" required></label>

@@ -108,4 +108,49 @@ for (const engine of [webkit, chromium]) test(engine.name() + ' keeps the focuse
     await dialog.locator('.close').tap();
   }
   assert.deepEqual(load(dir), before);
+  for (const [button, name] of [['editModel', 'Scale factor'], ['align', 'Metres per unit']]) {
+    const originalScene = load(dir);
+    const open = frame.locator('#' + button);
+    await open.tap();
+    const dialog = frame.locator('dialog[open]');
+    const scale = dialog.getByRole('spinbutton', { name, exact: true });
+    // Safari can return focus without showing its validation bubble. Check
+    // the visible explanation before an action can scroll it into view.
+    const explained = () => scale.evaluate(input => {
+      const hint = document.getElementById(input.getAttribute('aria-describedby'));
+      if (!hint || !hint.textContent.includes(input.min) || !hint.textContent.includes(input.max)) return false;
+      const bounds = hint.getBoundingClientRect();
+      const panel = input.closest('dialog').getBoundingClientRect();
+      return input === document.activeElement && !input.validity.valid &&
+        getComputedStyle(hint).visibility === 'visible' && bounds.height > 0 &&
+        bounds.top >= panel.top && bounds.bottom <= panel.bottom;
+    });
+    await scale.focus();
+    await resize(91);
+    await scale.fill('0');
+    assert.equal(await explained(), true, name + ' shows the allowed range while typing');
+    await resize(414);
+    await dialog.locator('.primary').tap();
+    for (const [width, height] of [[360, 91], [320, 110], [320, 91], [320, 90], [320, 77]]) {
+      await page.locator('iframe').evaluate((node, w) => { node.width = w; }, width);
+      await resize(height);
+      assert.equal(await explained(), true, name + ' shows the range at ' + width + ' × ' + height);
+    }
+    assert.deepEqual(load(dir), originalScene);
+    await scale.fill('1.5');
+    assert.equal(await dialog.getByText(/0\.0001/).isVisible(), false);
+    await resize(414);
+    await scale.fill('1001');
+    assert.equal(await dialog.getByText(/0\.0001/).isVisible(), true);
+    await dialog.locator('.close').tap();
+    assert.deepEqual(load(dir), originalScene);
+    await open.tap();
+    assert.equal(await scale.inputValue(), '1');
+    assert.equal(await dialog.getByText(/0\.0001/).isVisible(), false);
+    await scale.fill('1.5');
+    const [saved] = await Promise.all([page.waitForResponse('**/edit'), dialog.locator('.primary').tap()]);
+    assert.equal(saved.status(), 200);
+    const scene = load(dir);
+    assert.equal((button === 'align' ? scene.room : scene.models[0]).scale, 1.5);
+  }
 });

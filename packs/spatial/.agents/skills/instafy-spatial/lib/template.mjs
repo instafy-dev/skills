@@ -13,6 +13,7 @@ const versions = [
   'b15ff0b7a72b1e1d0cd305dd192b7526faf4d8d2d593005b579386de883a0ac4', // short landscape keyboards
   '0a50f12fcf4f584974f6f4a8d7ed9768ab01b9413fa5757fef792f563c024f5f', // restore dialog scroll
   'f8222fdc7eaabe7a10197d3888ac71a8931b2cecaff887405cc21fd7708c8cfa', // first floor tap after upload
+  '925bfdd3ff68686e3c541cbf4b5a9a9c7dfef8c2fed74197dc41b829835a2fca', // scale feedback above the keyboard
 ];
 
 const hash = data => createHash('sha256').update(data).digest('hex');
