@@ -130,6 +130,14 @@ dialog input:valid + [role=status] {display:none}
   dialog input:valid + [role=status] {display:block;visibility:hidden}
 }
 @media(max-height:90px) {
+  /* The keyboard can leave just one line. Keep the range beside the value
+     when native validation scrolls the field back into view. */
+  dialog .fields label:has([role=status]) {
+    grid-column:1/-1;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    column-gap:12px;
+    align-items:center;
+  }
   dialog label > span:has(+ input:invalid) {display:none}
   dialog label [role=status] {order:-1}
 }

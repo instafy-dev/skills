@@ -121,7 +121,9 @@ for (const engine of [webkit, chromium]) test(engine.name() + ' keeps the focuse
       if (!hint || !hint.textContent.includes(input.min) || !hint.textContent.includes(input.max)) return false;
       const bounds = hint.getBoundingClientRect();
       const panel = input.closest('dialog').getBoundingClientRect();
+      const field = input.getBoundingClientRect();
       return input === document.activeElement && !input.validity.valid &&
+        document.elementFromPoint(field.x + field.width / 2, field.y + field.height / 2) === input &&
         getComputedStyle(hint).visibility === 'visible' && bounds.height > 0 &&
         bounds.top >= panel.top && bounds.bottom <= panel.bottom;
     });
@@ -136,9 +138,20 @@ for (const engine of [webkit, chromium]) test(engine.name() + ' keeps the focuse
       await resize(height);
       assert.equal(await explained(), true, name + ' shows the range at ' + width + ' × ' + height);
     }
+    // Keep the keyboard up while submitting. Native validation may scroll
+    // the field back into view without its explanation.
+    for (const [width, height] of [[360, 67], [780, 29]]) {
+      await page.locator('iframe').evaluate((node, w) => { node.width = w; }, width);
+      await resize(height);
+      assert.equal(await explained(), true, name + ' shows the range before submission at ' + height);
+      await dialog.locator('.primary').tap({ timeout: 4000 });
+      await resize(height);
+      assert.equal(await explained(), true, name + ' shows the range after submission at ' + height);
+    }
     assert.deepEqual(load(dir), originalScene);
     await scale.fill('1.5');
     assert.equal(await dialog.getByText(/0\.0001/).isVisible(), false);
+    await page.locator('iframe').evaluate(node => { node.width = 360; });
     await resize(414);
     await scale.fill('1001');
     assert.equal(await dialog.getByText(/0\.0001/).isVisible(), true);
