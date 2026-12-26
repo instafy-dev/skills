@@ -1,6 +1,5 @@
 {
   "name": "@instafy-dev/notion-skill",
-  "version": "0.1.0",
   "private": true,
   "description": "Notion API client for the notion skill. Zero dependencies.",
   "type": "module",

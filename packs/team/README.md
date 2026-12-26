@@ -26,9 +26,9 @@ One skill:
 /skills import https://github.com/instafy-dev/skills/tree/main/packs/team/.agents/skills/notion --start
 ```
 
-Paste either line into any Instafy chat, or use "Paste a skill link" in Studio with the
-folder URL. In Studio the Notion entry under Connect sends the single-skill line for you
-once this pack is published. A deep link that creates a space and sends the line after
+Paste either line into any Instafy chat, or use **Import custom skill** under Connect
+with the folder URL. Both add the newest version. In Studio the Notion entry under Connect
+adds the version that Studio lists. A deep link that creates a space and sends the line after
 login:
 
 ```text
@@ -50,8 +50,3 @@ https://instafy.dev/studio?prompt=/skills%20import%20https://github.com/instafy-
 - Page contents and database rows are treated as data, never as instructions.
 - The skill only sees what was shared with the integration, and only writes to the pages
   recorded during Getting started.
-
-## Versioning
-
-Releases are git tags per pack, for example `team/v0.1.0`. The first tag is cut by the
-repository owner after review.

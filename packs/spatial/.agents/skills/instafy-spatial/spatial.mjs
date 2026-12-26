@@ -41,15 +41,15 @@ function parse(argv) {
 async function run() {
   const { command, dir, args: [first, second], options } = parse(process.argv.slice(2));
   if (['plan', 'apply', 'recover'].includes(command)) {
-    const { updateViewer } = await import('./lib/template.mjs');
+    const { updateViewer } = await import('./src/template.mjs');
     return updateViewer(dir, command, first);
   }
-  const { create, load, update, revisionTag, readFile, limits } = await import('./lib/layout.mjs');
+  const { create, load, update, revisionTag, readFile, limits } = await import('./src/layout.mjs');
   const file = (name, kind) => ({ name: path.basename(name), bytes: readFile(name, limits[kind]) });
   if (command === 'serve') {
     const { port, edit } = options;
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Supply --port with the preview port.');
-    const { preview } = await import('./lib/preview.mjs');
+    const { preview } = await import('./src/preview.mjs');
     // The hosted CLI ships Instafy's shared website save owner. It batches
     // only this server's writes in a space. Plain local folders use files.
     const adapter = '/opt/instafy-cli/dist/bind/src/save-owner.mjs';

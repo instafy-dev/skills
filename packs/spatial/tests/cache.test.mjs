@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { modules } from '../.agents/skills/instafy-spatial/lib/dependencies.mjs';
+import { modules } from '../.agents/skills/instafy-spatial/src/dependencies.mjs';
 
 const run = promisify(execFile);
 const source = fileURLToPath(new URL('../.agents/skills/instafy-spatial/', import.meta.url));
@@ -33,7 +33,7 @@ ln -s "$MODULES" node_modules
 `, { mode: 0o755 });
   async function load(home, extra = {}) {
     const { stdout } = await run(process.execPath, ['--input-type=module', '-e',
-      "import './lib/inspect.mjs'; import { modules } from './lib/dependencies.mjs'; console.log(modules);"], {
+      "import './src/inspect.mjs'; import { modules } from './src/dependencies.mjs'; console.log(modules);"], {
       cwd: copy, env: { HOME: path.join(root, home), PATH: bin + path.delimiter + process.env.PATH,
         INSTAFY_CACHE_DIR: project, CALLS: calls, MODULES: modules, FAIL: '', ...extra }
     });

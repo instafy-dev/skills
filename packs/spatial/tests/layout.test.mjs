@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
-import { modules } from '../.agents/skills/instafy-spatial/lib/dependencies.mjs';
+import { modules } from '../.agents/skills/instafy-spatial/src/dependencies.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { create, load, update } from '../.agents/skills/instafy-spatial/lib/layout.mjs';
+import { create, load, update } from '../.agents/skills/instafy-spatial/src/layout.mjs';
 import { gaussianPly, spz, triangle } from './fixtures.mjs';
 
 const cli = fileURLToPath(new URL('../.agents/skills/instafy-spatial/spatial.mjs', import.meta.url));

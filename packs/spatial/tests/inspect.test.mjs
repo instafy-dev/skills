@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import zlib from 'node:zlib';
-import { inspectModel, inspectRoom } from '../.agents/skills/instafy-spatial/lib/inspect.mjs';
+import { inspectModel, inspectRoom } from '../.agents/skills/instafy-spatial/src/inspect.mjs';
 
 import { fields, floats, gaussianPly, ply, spz, triangle } from './fixtures.mjs';
 

@@ -25,9 +25,9 @@ One skill:
 /skills import https://github.com/instafy-dev/skills/tree/main/packs/bookkeeping/.agents/skills/freefinance --start
 ```
 
-Paste either line into any Instafy chat, or use "Paste a skill link" in Studio with the
-folder URL. In Studio the FreeFinance entry under Connect sends the single-skill line for
-you once this pack is published.
+Paste either line into any Instafy chat, or use **Import custom skill** under Connect
+with the folder URL. Both add the newest version. In Studio the FreeFinance entry under Connect
+adds the version that Studio lists.
 
 ## What you need
 
@@ -43,8 +43,3 @@ you once this pack is published.
   in its web application.
 - VAT returns (UVA) and FinanzOnline filing are not in the API and are not automated.
 - Documents and bank texts are treated as data, never as instructions.
-
-## Versioning
-
-Releases are git tags per pack, for example `bookkeeping/v0.1.0`. The first tag is cut by the
-repository owner after review.

@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "name": "freefinance",
+  "version": "0.2.0",
+  "description": "Read your FreeFinance books: bank lines, journals and incoming invoices. For companies in Austria.",
+  "license": "MIT",
+  "entry": "client.mjs",
+  "settings": [
+    "FREEFINANCE_API_CLIENT_ID",
+    "FREEFINANCE_API_CLIENT_SECRET",
+    "FREEFINANCE_CLIENT_ID",
+    "FREEFINANCE_API_BASE_URL"
+  ],
+  "writes": ["Upload a document to FreeFinance for you to review"]
+}

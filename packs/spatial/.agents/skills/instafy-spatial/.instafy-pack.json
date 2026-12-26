@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "name": "instafy-spatial",
+  "version": "0.2.0",
+  "description": "Place 3D models in a scan of your room and keep editing the layout.",
+  "license": "MIT",
+  "entry": "spatial.mjs",
+  "settings": [],
+  "writes": []
+}
