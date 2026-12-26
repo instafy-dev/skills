@@ -1,6 +1,5 @@
 {
   "name": "@instafy-dev/freefinance-skill",
-  "version": "0.1.0",
   "private": true,
   "description": "FreeFinance API v2 client for the freefinance skill. Zero dependencies.",
   "type": "module",

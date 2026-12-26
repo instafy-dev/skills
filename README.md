@@ -2,7 +2,8 @@
 
 Official skill packs for [Instafy](https://github.com/instafy-dev). A skill is a folder with
 a `SKILL.md` and companion files that an Instafy agent installs into a workspace and follows.
-A pack is a folder of such skills that belong together.
+A pack is a folder of such skills that belong together. Studio and `docs/Plugins.md` in
+`instafy-dev/instafy` call one skill folder a plugin.
 
 ## Layout
 
@@ -14,6 +15,7 @@ packs/
       skills/
         <skill>/
           SKILL.md
+          .instafy-pack.json
           ...companion files, relative paths only
 ```
 
@@ -23,13 +25,22 @@ Rules:
   `.agents/skills/<skill>/` and nothing in a skill depends on files outside its folder.
 - `SKILL.md` carries frontmatter (`name` and `description`) and, when the skill needs onboarding,
   an H2 titled exactly `## Getting started` written as an ordered checklist for the agent.
+- `.instafy-pack.json` is the small file Studio's Connect list is made from: the name, the
+  version, what the skill does in plain sentences of at most 200 characters together, the
+  settings it asks for (the same names as in its table) and what it can change outside the
+  space. An empty list means none.
+  Instafy's `docs/Plugins.md` describes every line, and `node scripts/plugins.mjs check
+  <skill folder>` in the `instafy-dev/instafy` repository says what is wrong with one.
 - Optional `routing_keywords` help the runtime suggest a skill. Prefer specific requests such
   as `bank transactions` over a country or a generic word like `docs`. Optional
   `routing_exclusions` mask phrases with a different meaning, for example
   `routing_exclusions: [notion of, database migration]`. A separate mention of the tool
   in the same request still counts. Older runtimes ignore this field.
-- Companion scripts prefer zero dependencies. When a skill does need packages, the runtime
-  runs `npm install --omit=dev --ignore-scripts` inside the skill folder.
+- Commands start at the root of the space, so a guide writes the whole path:
+  `node .agents/skills/<skill>/<script>.mjs`.
+- Companion scripts prefer zero dependencies. When a skill does need packages, its script puts
+  them in a cache outside the skill folder on first use, as Spatial's does, and the guide says
+  that setup skips the separate install. An update replaces the whole folder.
 - Secrets are referenced by their exact Project Secret name, with what they are and where to
   get them, never a value.
 - The "What it is" cell opens with the provider's own on-screen name for the value, in the
@@ -44,11 +55,9 @@ Rules:
 - A pack that asks for a human login credential (a password, a passphrase, a PIN, a card
   number, a recovery phrase) will be refused by the product, so do not declare one. Ask for
   the machine credential the provider issues instead.
-- The secrets table is read by the product, not only by the agent. Keep the header row
-  `| Name | Sensitive | What it is | Where the user gets it |`: the columns are matched by
-  their header text, so they may be reordered and "Where to get it" also reads, but a column
-  the reader does not recognise is one it ignores, and a row whose cell count does not match
-  the header is skipped whole.
+- The secrets table is read by the product, not only by the agent. Keep exactly this header
+  row, in this order: `| Name | Sensitive | What it is | Where the user gets it |`. A row
+  whose cell count does not match the header is skipped whole.
 - Name cells hold the exact variable inside a code span. Sensitive cells open with `Yes` or
   `No`; anything else is read as unsaid and the value is hidden by default.
 - Only the FIRST sentence of "What it is" and of "Where the user gets it" ever reaches a
@@ -105,7 +114,7 @@ installs that skill; a folder URL to `.agents/skills` installs every skill in th
 `--start` runs each installed skill's Getting started right after the import. Later,
 `/skills start <name>` runs one skill's Getting started again.
 
-From Settings, use "Paste a skill link" with the same folder URL.
+From Connect, use "Import custom skill" with the same folder URL.
 
 A link can also open Studio with the line prefilled. Replace `<studio host>` with your
 Instafy host and URL-encode the folder URL:
@@ -116,9 +125,9 @@ https://<studio host>/studio?prompt=/skills%20import%20<encoded folder url>%20--
 
 ## Versioning
 
-Packs are versioned independently with git tags of the form `<pack>/vX.Y.Z`, for example
-`bookkeeping/v0.1.0`. Import lines point at `main`; pin a tag in the URL when you need a
-fixed version.
+Each skill says its version in its `.instafy-pack.json`, and nowhere else. Raise it with every
+change to the folder. Connect installs the one commit Studio lists. An import line with `main`
+installs the newest files; put a full commit in its place when you need a fixed version.
 
 ## Contributing
 

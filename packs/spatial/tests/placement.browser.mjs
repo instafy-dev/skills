@@ -6,8 +6,8 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { create, load } from '../.agents/skills/instafy-spatial/lib/layout.mjs';
-import { preview } from '../.agents/skills/instafy-spatial/lib/preview.mjs';
+import { create, load } from '../.agents/skills/instafy-spatial/src/layout.mjs';
+import { preview } from '../.agents/skills/instafy-spatial/src/preview.mjs';
 import { triangle } from './fixtures.mjs';
 
 const { chromium, webkit } = createRequire(import.meta.url)('@playwright/test');

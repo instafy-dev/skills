@@ -6,8 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { buffer } from 'node:stream/consumers';
 import test from 'node:test';
-import { create, load, update } from '../.agents/skills/instafy-spatial/lib/layout.mjs';
-import { preview } from '../.agents/skills/instafy-spatial/lib/preview.mjs';
+import { create, load, update } from '../.agents/skills/instafy-spatial/src/layout.mjs';
+import { preview } from '../.agents/skills/instafy-spatial/src/preview.mjs';
 import { gaussianPly, spz, triangle } from './fixtures.mjs';
 
 async function open(t, options = {}) {
