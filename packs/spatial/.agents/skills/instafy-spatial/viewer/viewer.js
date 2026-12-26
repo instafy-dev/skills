@@ -167,18 +167,46 @@ function connect(dialog) {
   const form = dialog.querySelector('form');
   // The host can shrink the preview after a field gets focus. Scroll only
   // this dialog, leaving the caret and the surrounding page alone.
-  function revealField() {
-    const field = document.activeElement;
+  let adjustment;
+  dialog.addEventListener('scroll', () => {
+    // Safari can scroll during layout, before ResizeObserver. A separate
+    // scroll at the same height lets the user reach Apply or Cancel.
+    if (adjustment?.height === dialog.clientHeight && adjustment.applied !== dialog.scrollTop) {
+      adjustment = { manual: true };
+    }
+  });
+  function revealField(resized) {
+    if (!resized) adjustment = null;
+    const field = adjustment?.field ?? document.activeElement;
     if (!dialog.open || !form.contains(field) || !field.matches('input,select')) return;
+    const top = dialog.scrollTop;
     const panel = dialog.getBoundingClientRect();
     const box = field.getBoundingClientRect();
-    if (box.top >= panel.top + dialog.clientTop && box.bottom <= panel.bottom - dialog.clientTop) return;
-    const label = field.closest('label')?.getBoundingClientRect();
-    const target = label?.height <= dialog.clientHeight ? label : box;
-    dialog.scrollTop += (target.top + target.bottom - panel.top - panel.bottom) / 2;
+    const fits = shift => box.top + shift >= panel.top + dialog.clientTop &&
+      box.bottom + shift <= panel.bottom - dialog.clientTop;
+    if (adjustment?.manual) {
+      if (fits(0)) adjustment = null;
+      return;
+    }
+    if (adjustment && fits(top - adjustment.original)) {
+      dialog.scrollTop = adjustment.original;
+      adjustment = null;
+      return;
+    }
+    if (field === document.activeElement && !fits(0)) {
+      const label = field.closest('label')?.getBoundingClientRect();
+      const target = label?.height <= dialog.clientHeight ? label : box;
+      dialog.scrollTop += (target.top + target.bottom - panel.top - panel.bottom) / 2;
+      if (resized) adjustment ??= { field, original: top };
+    }
+    // A partial resize may keep the field visible without scrolling again.
+    if (adjustment) {
+      adjustment.applied = dialog.scrollTop;
+      adjustment.height = dialog.clientHeight;
+    }
   }
-  form.addEventListener('focusin', revealField);
-  new ResizeObserver(revealField).observe(dialog);
+  form.addEventListener('focusin', () => revealField(false));
+  new ResizeObserver(() => revealField(true)).observe(dialog);
   const values = () => Object.fromEntries([...new FormData(form)].map(([key, value]) =>
     [key, key === 'up' ? value : Number(value)]));
   form.oninput = () => {

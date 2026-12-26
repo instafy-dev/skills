@@ -33,6 +33,41 @@ for (const engine of [webkit, chromium]) test(engine.name() + ' keeps the focuse
     await frame.waitForFunction(h => innerHeight === h, height);
     await frame.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   };
+  // A phone can briefly give the preview more space before the keyboard
+  // covers most of it. Keep the initial scroll unless the user moved it.
+  await page.locator('iframe').evaluate(node => { node.width = 700; });
+  await resize(142);
+  await frame.locator('#editModel').tap();
+  const x = frame.locator('#editor input[name=x]');
+  await x.fill('-2.5');
+  await x.evaluate(input => input.select());
+  const scroll = () => x.evaluate(input => input.closest('dialog').scrollTop);
+  const original = await scroll();
+  await resize(146);
+  await resize(29);
+  assert.notEqual(await scroll(), original);
+  // Safari can scroll the dialog during layout, before ResizeObserver.
+  await frame.evaluate(() => window.addEventListener('resize', () => {
+    document.getElementById('editor').scrollTop -= 5;
+  }, { once: true }));
+  await resize(142);
+  assert.equal(await scroll(), original, 'restore scroll after a stepped resize');
+  // During a stepped recovery X already fits at 77px without another scroll.
+  for (const height of [146, 29, 65, 77]) await resize(height);
+  const editor = frame.locator('#editor');
+  await editor.evaluate(dialog => { dialog.scrollTop = dialog.scrollHeight; });
+  await frame.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await resize(142);
+  assert.equal(await editor.locator('.primary').evaluate(button => {
+    const rect = button.getBoundingClientRect();
+    return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+  }), true, 'preserve a deliberate scroll to Apply');
+  assert.equal(await x.evaluate(input => input === document.activeElement), true);
+  await page.keyboard.type('8');
+  assert.equal(await x.inputValue(), '8');
+  await frame.locator('#editor .close').tap();
+  await page.locator('iframe').evaluate(node => { node.width = 360; });
+  await resize(414);
   for (const [button, name] of [['editModel','x'], ['editModel','yaw'], ['align','floor']]) {
     await frame.locator('#' + button).tap();
     const field = frame.locator('dialog[open] input[name="' + name + '"]');
