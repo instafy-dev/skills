@@ -137,6 +137,18 @@ can be imported with the same `/skills import` line, so there is no registry to 
 Issues and pull requests against the official packs are welcome. Keep copy in sentence case,
 keep fixtures obviously fake, and never commit a secret or a real record.
 
+The [Plugin tests](.github/workflows/plugin-tests.yml) check runs on every pull request to
+`main`. To repeat it from the repository root with Node 24, run the following commands.
+The tests use local fixtures and need no account credentials.
+
+```sh
+(cd packs/spatial/.agents/skills/instafy-spatial && npm ci --ignore-scripts --no-audit --no-fund)
+node --test \
+  packs/bookkeeping/.agents/skills/freefinance/test/*.test.mjs \
+  packs/team/.agents/skills/notion/test/*.test.mjs \
+  packs/spatial/tests/*.test.mjs
+```
+
 ## License
 
 MIT, see [LICENSE](./LICENSE).
