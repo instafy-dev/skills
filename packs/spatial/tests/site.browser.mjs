@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import fs from 'node:fs';
+import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
@@ -104,6 +105,45 @@ for (const engine of [chromium, webkit]) test(engine.name() + ' renders and reop
   await page.reload();
   await ready();
   await page.getByRole('button', { name: 'Detail', pressed: true }).waitFor();
+  // An embedded tour follows authored stops across origins. The host
+  // relays the number, and the site's own visit() handles the framing.
+  const site = new URL(page.url()).origin;
+  const host = createServer((_, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/html' });
+    res.end(`<iframe width="390" height="420" src="${site}/?instafy_host=studio&view=2"></iframe>`);
+  });
+  host.listen(0, '127.0.0.1');
+  await once(host, 'listening');
+  t.after(() => host.close());
+  await page.goto('http://127.0.0.1:' + host.address().port);
+  const frame = page.frameLocator('iframe');
+  await frame.getByRole('button', { name: 'Detail', pressed: true }).waitFor();
+  await page.evaluate(() => {
+    window.received = [];
+    addEventListener('message', e => window.received.push(e.data));
+  });
+  const send = message => page.evaluate(({ site, message }) => {
+    frames[0].postMessage({ source: 'instafy-host', v: 1, ...message }, site);
+  }, { site, message });
+  await send({ type: 'layout' });
+  await send({ type: 'present', on: true });
+  await page.waitForFunction(() => window.received.length >= 2);
+  assert.deepEqual(await page.evaluate(() => window.received), [
+    { source: 'instafy-spatial', v: 1, type: 'layout-ack', payload: { supports: ['view'] } },
+    { source: 'instafy-spatial', v: 1, type: 'view', seq: 1, payload: { stop: 2 } }
+  ]);
+  await frame.getByRole('button', { name: 'Overview' }).click();
+  await page.waitForFunction(() => window.received[2]?.payload.stop === 1);
+  await send({ type: 'apply-view', payload: { stop: 2 } }); // never take over the presenter
+  await send({ type: 'present', on: false });
+  await send({ type: 'apply-view', payload: { stop: '2' } });
+  await send({ type: 'layout' }); // wait for the preceding messages too
+  await page.waitForFunction(() => window.received[3]?.type === 'layout-ack');
+  assert.equal(await frame.getByRole('button', { name: 'Overview' }).getAttribute('aria-pressed'), 'true');
+  await send({ type: 'apply-view', payload: { stop: 2 } });
+  await frame.getByRole('button', { name: 'Detail', pressed: true }).waitFor();
+  await frame.getByRole('button', { name: 'Overview' }).click();
+  await page.waitForFunction(() => window.received[4]?.type === 'interact');
   assert.equal(fs.readFileSync(script, 'utf8'), authored);
   assert.deepEqual(errors, []);
 });

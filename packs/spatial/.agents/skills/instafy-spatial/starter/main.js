@@ -7,7 +7,8 @@ const views = [];
 
 const status = document.querySelector('[role=status]');
 const nav = document.querySelector('nav');
-const requested = Number(new URLSearchParams(location.search).get('view') ?? 1);
+const params = new URLSearchParams(location.search);
+const requested = Number(params.get('view') ?? 1);
 const ready = value => { document.documentElement.dataset.instafyReady = String(value); };
 function fail(message) {
   ready(false);
@@ -68,19 +69,52 @@ function start() {
   if (!Number.isInteger(requested) || requested < 1 || requested > Math.max(1, views.length)) {
     return fail('Choose an existing view number.');
   }
+
+  // Studio handles membership, handoff and replay. Share only the authored
+  // stop number. The camera, zoom and framing stay local to each screen.
+  let first = true, stop = requested, host, presenting = false, seq = 0;
+  function post(type, fields) {
+    if (host) parent.postMessage({ source: 'instafy-spatial', v: 1, type, ...fields }, host);
+  }
+  function share() {
+    post('view', { seq: ++seq, payload: { stop } });
+  }
+  if (views.length > 1 && parent !== window && params.get('instafy_host') === 'studio') {
+    window.addEventListener('message', ({ source, origin, data }) => {
+      if (source !== parent || !origin || origin === 'null' || (host && origin !== host)) return;
+      if (data?.source !== 'instafy-host' || data.v !== 1) return;
+      if (data.type === 'layout') {
+        host = origin;
+        post('layout-ack', { payload: { supports: ['view'] } });
+      } else if (host && data.type === 'present') {
+        presenting = data.on === true;
+        if (presenting) share();
+      } else if (host && !presenting && data.type === 'apply-view') {
+        const next = data.payload?.stop;
+        if (!Number.isInteger(next) || next < 1 || next > views.length) return;
+        stop = next;
+        if (!first) visit(stop - 1);
+      }
+    });
+  }
+
   for (const [index, view] of (views.length ? views : [{ label: 'Reset view' }]).entries()) {
     const button = document.createElement('button');
     button.textContent = view.label;
-    button.onclick = () => visit(index);
+    button.onclick = () => {
+      stop = index + 1;
+      visit(index);
+      if (presenting) share();
+      else post('interact');
+    };
     nav.append(button);
   }
 
-  let first = true;
   watchScene(state => {
     document.title = document.querySelector('h1').textContent = state.title;
     ready(false);
     stage.sync(state);
-    if (first) visit(requested - 1);
+    if (first) visit(stop - 1);
     first = false;
   }, error => fail(error.message), { refreshOnRecovery: true });
 }

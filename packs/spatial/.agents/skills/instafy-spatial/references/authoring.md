@@ -30,6 +30,18 @@ On short phones it hides the title and puts the buttons below the canvas. Keep a
 to one line beside the controls. Avoid covering the subject. Guided stops limit orbit and zoom.
 Tap the same stop to reset. Adjust those limits in `visit` for the particular capture.
 
+## Guide a tour together
+
+With two or more stops, a new tour offers **Present** in Studio. Pick a stop to
+bring followers there. Studio shares its number, so each screen uses the local
+camera pose and fits it to the available space. Orbit and zoom stay local.
+Keep stops in the same order for everyone. Selecting a different stop while
+following tells Studio you want to explore on your own.
+
+Keep `visit` limited to showing a view. A remote stop must never open a URL,
+submit a form or change the layout. Leave participant names, photos and access
+checks to Studio. Existing pages keep their own code after a plugin update.
+
 ## Compose a scene
 
 Use ordinary imports such as `import * as THREE from 'three'`. Inside `start`, `stage.scene`
