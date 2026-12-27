@@ -6,6 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { inspectScan, prepareScan } from '../.agents/skills/instafy-spatial/src/scan.mjs';
+import { inspectRoom } from '../.agents/skills/instafy-spatial/src/inspect.mjs';
 import { gaussianPly, spz } from './fixtures.mjs';
 
 const cli = fileURLToPath(new URL('../.agents/skills/instafy-spatial/spatial.mjs', import.meta.url));
@@ -40,6 +41,52 @@ test('inspection distinguishes imported native axes from raw preparation hints',
   assert.equal(scan.upHint, 'y');
   assert.equal(scan.count, 2);
   assert.deepEqual(scan.bounds.min, [-1, -2, -3]);
+});
+
+test('inspection suggests a low layer in oriented scan units without changing imported alignment', t => {
+  const { file, input } = fixture(t);
+  const points = Array.from({ length: 4096 }, (_, i) =>
+    [i % 32, i < 10 ? -80 : i < 1050 ? .5 : 1 + i / 1024, (i >> 5) % 32]);
+  const name = file('floor.ply');
+  for (const [up, rotate] of [
+    ['y', p => p], ['-y', ([x,y,z]) => [x,-y,-z]],
+    ['z', ([x,y,z]) => [x,-z,y]], ['-z', ([x,y,z]) => [x,z,-y]]
+  ]) {
+    const bytes = gaussianPly(points.map(rotate));
+    fs.writeFileSync(name, bytes);
+    const { floorHint, upHint, format, bytes: size, ready, ...info } = inspectScan(name, up);
+    assert.equal(floorHint, .5);
+    assert.equal(upHint, up);
+    const room = inspectRoom(bytes, 'ply', up);
+    assert.deepEqual(room, info);
+    assert.equal('floorHint' in room, false);
+  }
+  const result = JSON.parse(execFileSync(process.execPath, [cli, 'inspect', name, '--up', '-z']));
+  assert.equal(result.upHint, '-z');
+  assert.equal(result.floorHint, .5);
+  for (const shift of [-10002, -.5, 10001]) {
+    fs.writeFileSync(name, gaussianPly(points.map(([x, y, z]) => [x, y + shift, z])));
+    assert.equal(inspectScan(name, 'y').floorHint, shift === -.5 ? 0 : undefined);
+  }
+  assert.throws(() => inspectScan(name, 'x'), /--up/);
+  assert.throws(() => inspectScan(input, 'y'), /--up/);
+});
+
+test('no floor hint for sparse, diffuse, flat, narrow or sloping scans', t => {
+  const { file } = fixture(t);
+  const name = file('unknown.ply');
+  for (const points of [
+    [[0, 0, 0], [1, 1, 1]],
+    ...[
+      i => [i % 32, i / 1024, (i >> 5) % 32],
+      i => [i % 32, 0, (i >> 5) % 32],
+      i => i < 1000 ? [0, 0, i % 32] : [i % 32, i / 1024, (i >> 5) % 32],
+      i => [i % 32, i % 32, (i >> 5) % 32]
+    ].map(fn => Array.from({ length: 4096 }, (_, i) => fn(i)))
+  ]) {
+    fs.writeFileSync(name, gaussianPly(points));
+    assert.equal('floorHint' in inspectScan(name, 'y'), false);
+  }
 });
 
 test('reject invalid raw records, bad targets and existing outputs before conversion', t => {

@@ -1,7 +1,7 @@
 import zlib from 'node:zlib';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { openingView } from './camera.mjs';
+import { floorHint, openingView } from './camera.mjs';
 import { modules } from './dependencies.mjs';
 
 const { Matrix4, Quaternion, Vector3 } = await import(pathToFileURL(path.join(modules, 'three/build/three.module.js')));
@@ -174,10 +174,10 @@ function spz(file, add) {
 
 // Center bounds in native file axes. Spark does not flip either format.
 // Typical SPZ is +Y up, while many COLMAP-derived PLYs use -Y up.
-export function inspectRoom(bytes, extension, up) {
+export function inspectRoom(bytes, extension, up, { suggestFloor = false } = {}) {
   const file = bytesOf(bytes, limits.room), box = bounds();
   check(extension === 'ply' || extension === 'spz', 'Choose a .ply or .spz room.');
-  // A few very remote splats can dwarf a room. Sample for the camera only,
+  // A few very remote splats can dwarf a room. Sample for visual hints only,
   // keeping exact bounds and every splat for rendering and measurement.
   const sample = [];
   let index = 0;
@@ -193,6 +193,10 @@ export function inspectRoom(bytes, extension, up) {
     if (sample.length) {
       const opening = openingView(sample, extension, up);
       if (opening) room.opening = opening;
+      if (suggestFloor) {
+        const floor = floorHint(sample, opening?.up ?? up ?? (extension === 'spz' ? 'y' : '-y'));
+        if (floor !== undefined && Math.abs(floor) <= 10000) room.floorHint = floor;
+      }
       const axes = [0, 1, 2].map(i => sample.map(p => p[i]).sort((a, b) => a - b));
       const tail = Math.floor(sample.length * 0.05);
       const focus = { min: axes.map(a => a[tail]), max: axes.map(a => a.at(-1 - tail)) };

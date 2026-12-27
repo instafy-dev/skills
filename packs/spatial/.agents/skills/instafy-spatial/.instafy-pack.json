@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "instafy-spatial",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Turn scans and 3D models into interactive websites, guided tours or room layouts you can edit in chat.",
   "license": "MIT",
   "entry": "spatial.mjs",

@@ -89,7 +89,7 @@ export function preview(dir, { edit = false, site = false, checkFrame, noteWrite
       }
       ensure(['GET','HEAD'].includes(req.method), 405, 'Unsupported method.');
       if (route === '/scene.json') return send(load(dir));
-      if (site && checkFrame && route === '/chat-check') {
+      if (!edit && checkFrame && route === '/chat-check') {
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
         return res.end(checkFrame);
       }
