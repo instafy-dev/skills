@@ -45,6 +45,7 @@ test('adding a site and editing its code preserves the layout, viewer receipt an
   assert.equal(await (await site('/?view=1')).text(), fs.readFileSync(path.join(root, 'index.html'), 'utf8'));
   assert.equal(await (await editor('/')).text(), fs.readFileSync(path.join(dir, 'index.html'), 'utf8'));
   assert.equal((await editor('/main.js')).status, 404);
+  assert.equal((await editor('/chat-check')).status, 404);
   assert.equal((await site('/edit', { method: 'POST' })).status, 403);
   for (const route of ['/style.css','/client.js','/stage.js','/vendor/spark.module.js','/' + scene.room.url]) {
     assert.equal((await site(route, { method: 'HEAD' })).status, 200);
@@ -107,4 +108,46 @@ Promise.all([fetch(url+'/main.js'), fetch(url+'/scene.json'), fetch(url+'/chat-c
       assert.deepEqual(args.slice(4), ['--json','--path','/?view=2','--phone']);
       return true;
     });
+  });
+
+test('editor checks work without an authored site and refuse unconfirmed captures',
+  { skip: process.platform === 'win32' }, t => {
+    const { cwd, dir, scene, root } = setup(t);
+    fs.writeFileSync(path.join(cwd, 'instafy'), `#!/usr/bin/env node
+const args = process.argv.slice(2);
+const url = 'http://127.0.0.1:' + args[args.indexOf('--port')+1];
+Promise.all([fetch(url+'/viewer.js'), fetch(url+'/scene.json'), fetch(url+'/chat-check'),
+  fetch(url+'/edit', { method: 'POST' })]).then(async ([page,scene,chat,edit]) => {
+  const warnings = process.env.LATE ? ['still drawing (data-instafy-ready)'] : [];
+  const screenshot = process.env.MISSING ? null : 'image.png';
+  console.log(JSON.stringify({ok:true, viewports:[{screenshot, warnings}], args,
+    status:page.status, frame:await chat.text(), readOnly:(await scene.json()).readOnly, write:edit.status}));
+});
+`, { mode: 0o700 });
+    const check = (args, env = {}) => JSON.parse(execFileSync(process.execPath, [cli, 'check', 'demo', '--editor', ...args], {
+      cwd, stdio: 'pipe', env: { PATH: cwd + ':' + process.env.PATH, HOME: cwd, ...env }, timeout: 10000
+    }));
+    assert.throws(() => check(['--view', '1']), /authored site only/);
+    assert.throws(() => check(['--chat', '--phone']), /by itself/);
+    const result = check(['--chat']);
+    assert.equal(result.status, 200);
+    assert.equal(result.readOnly, true);
+    assert.equal(result.write, 403);
+    assert.match(result.frame, /width="360" height="415" src="\/"/);
+    assert.deepEqual(result.args.slice(4), ['--json','--path','/chat-check','--phone']);
+    assert.equal(fs.existsSync(root), false);
+    assert.deepEqual(load(dir), scene);
+    addSite(dir);
+    assert.equal(check(['--desktop']).status, 200);
+    for (const env of [{ LATE:'1' }, { MISSING:'1' }]) {
+      assert.throws(() => check(['--phone'], env), error => {
+        const report = JSON.parse(error.stdout);
+        assert.equal(report.ok, false);
+        assert.match(report.error, /not confirmed/);
+        if (env.LATE) assert.equal(report.viewports[0].screenshot, 'image.png');
+        return error.status === 1;
+      });
+    }
+    fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html><title>Old editor</title>');
+    assert.throws(() => check([]), /viewer update/);
   });

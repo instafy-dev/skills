@@ -19,6 +19,7 @@ function start() {
   const canvas = document.querySelector('canvas');
   const stage = createStage(canvas, {
     presentation: true, autoFrame: !views.length,
+    contactShadows: true, // Set false for scenes without a flat floor.
     notify(message, kind) {
       if (kind === 'error') fail(message);
       else if (message) status.textContent = message;

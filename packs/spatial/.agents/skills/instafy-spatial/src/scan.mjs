@@ -28,13 +28,16 @@ function rawScan(data) {
   return { count: data.length / 32, bounds: { min, max } };
 }
 
-export function inspectScan(input) {
+export function inspectScan(input, up) {
   const format = extension(input);
   const raw = format === 'splat';
   if (!raw && format !== 'spz' && format !== 'ply') throw new Error('Choose a .splat, .spz or Gaussian .ply file.');
+  if (up !== undefined && (raw || !['y', '-y', 'z', '-z'].includes(up))) {
+    throw new Error('Use --up y, -y, z or -z with an SPZ or Gaussian PLY.');
+  }
   const data = readFile(input, raw ? rawLimit : limits.room);
-  const info = raw ? rawScan(data) : inspectRoom(data, format);
-  return { format, bytes: data.length, ready: !raw, upHint: info.opening?.up ?? (format === 'spz' ? 'y' : '-y'), ...info };
+  const info = raw ? rawScan(data) : inspectRoom(data, format, up, { suggestFloor: true });
+  return { format, bytes: data.length, ready: !raw, upHint: info.opening?.up ?? up ?? (format === 'spz' ? 'y' : '-y'), ...info };
 }
 
 // Only this explicit conversion needs PlayCanvas. Keep npm outside the
@@ -70,7 +73,7 @@ export function prepareScan(input, output, count = maxCount) {
       '--decimate', String(count), 'reduced.ply');
     transform(reduce ? 'reduced.ply' : 'input.splat', '--spz-version', '3', 'output.spz');
     const result = readFile(path.join(cwd, 'output.spz'), limits.room);
-    const info = inspectRoom(result, 'spz', '-y');
+    const info = inspectRoom(result, 'spz', '-y', { suggestFloor: true });
     if (info.count > count) throw new Error('Converted scan exceeds the requested count.');
     fs.writeFileSync(output, result, { flag: 'wx', mode: 0o600 });
     return { format: 'spz', bytes: result.length, ready: true, upHint: '-y', ...info, sourceCount: source.count };

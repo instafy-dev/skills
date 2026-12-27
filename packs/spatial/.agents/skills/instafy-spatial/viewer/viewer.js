@@ -9,7 +9,7 @@ const guide = byId('guide');
 const picker = byId('models');
 const input = byId('file');
 let state, stage, sending, timer, placing, draft, localSelection;
-let showRoom = true, showGrid = true, failed = false;
+let showRoom = true, showGrid = true, showShadows = true, failed = false;
 
 function notify(message, kind = 'info') {
   clearTimeout(timer);
@@ -57,6 +57,7 @@ function placeMode(enable) {
 }
 
 function show(next) {
+  document.documentElement.dataset.instafyReady = 'false';
   const changedRoom = !state || state.room?.url !== next.room?.url;
   const stale = draft && draft.scene !== next;
   if (stale) {
@@ -83,6 +84,7 @@ function show(next) {
   byId('align').hidden = !room || !!readOnly;
   byId('showRoom').hidden = !room;
   byId('dock').hidden = !count;
+  byId('shadows').hidden = !count;
   byId('clear').hidden = !selected();
   byId('place').hidden = failed;
   picker.replaceChildren(new Option('Choose a model', ''), ...models.map(m => new Option(m.name, m.id)));
@@ -250,6 +252,12 @@ byId('editModel').onclick = () => openEditor(editor);
 byId('align').onclick = () => openEditor(calibration);
 byId('showRoom').onclick = () => { toggleRoom(!showRoom); toggleGrid(!showRoom); };
 byId('grid').onclick = () => toggleGrid(!showGrid);
+byId('shadows').onclick = () => {
+  showShadows = !showShadows;
+  byId('shadows').setAttribute('aria-pressed', String(showShadows));
+  byId('shadowState').textContent = showShadows ? 'On' : 'Off';
+  stage?.shadows(showShadows);
+};
 byId('help').onclick = () => guide.showModal();
 byId('reset').onclick = () => stage?.reset();
 byId('place').onclick = () => placeMode(true);
@@ -286,6 +294,7 @@ for (const kind of ['model', 'room']) {
 
 function unavailable() {
   failed = true;
+  document.documentElement.dataset.instafyReady = 'false';
   byId('tools').hidden = true;
   byId('place').hidden = true;
   byId('summary').textContent = '3D preview unavailable';
@@ -296,8 +305,12 @@ const stop = watchScene(show, error => notify(error.message, 'error'));
 import('./stage.js').then(({ createStage }) => {
   stage = createStage(canvas, {
     select: choose, place: (x, z) => move({ x, z }), failed: unavailable, notify,
+    rendered() {
+      if (!failed) document.documentElement.dataset.instafyReady = 'true';
+    },
   });
   stage.grid(showGrid);
+  stage.shadows(showShadows);
   if (state) {
     stage.sync(state);
     if (!sending) busy(false);

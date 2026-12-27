@@ -55,40 +55,19 @@ Three.js group, initially empty while the GLB loads. Look it up again after repl
 A filename changes with the edited asset. Keep the finish attached to the intended parts
 of the instance and recheck a replacement visually.
 
-For a soft floor shadow, add this inside `start` after creating the stage. Call `updateShadows(state)`
-after `stage.sync(state)` inside the scene watcher. This is a visual approximation on the aligned
-floor. It can overlap scanned foreground objects. Inspect the result and omit it where misleading.
+The new starter sets `contactShadows: true` in the options passed to `createStage`. This adds
+a soft, unselectable footprint at Y = 0 for each supported GLB. The footprint moves,
+turns and scales with the model. Call `stage.shadows(false)` and `stage.shadows(true)`
+to compare a view with and without the effect. The editor has the same control in
+**View controls**. These changes apply only to the current view.
 
-```js
-const shadows = new THREE.Group();
-stage.scene.add(shadows);
-const plane = new THREE.PlaneGeometry(1, 1);
-const surface = document.createElement('canvas');
-surface.width = surface.height = 128;
-const ctx = surface.getContext('2d');
-const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-gradient.addColorStop(0, 'rgba(0,0,0,.50)');
-gradient.addColorStop(1, 'rgba(0,0,0,0)');
-ctx.fillStyle = gradient;
-ctx.fillRect(0, 0, 128, 128);
-const material = new THREE.MeshBasicMaterial({
-  map: new THREE.CanvasTexture(surface), transparent: true, depthWrite: false
-});
-function updateShadows(state) {
-  shadows.clear();
-  for (const model of state.models) {
-    const { min, max } = model.bounds;
-    const shade = new THREE.Mesh(plane, material);
-    shade.position.set(model.x, 0.003, model.z);
-    shade.rotation.order = 'YXZ';
-    shade.rotation.set(-Math.PI / 2, model.yaw * Math.PI / 180, 0);
-    shade.scale.set(max[0] - min[0], max[2] - min[2], 1).multiplyScalar(1.7 * model.scale);
-    shade.renderOrder = 2;
-    shadows.add(shade);
-  }
-  draw();
-}
-```
+For an existing authored site, update the managed viewer first and opt in explicitly.
+Omitting the option in presentation mode leaves the page unchanged. Set it to
+`false` when you supply shadows yourself or the scene has no flat floor. The stage
+uses the model's lowest opaque edges and faces and skips models with more than
+60,000 opaque triangles. A point contact or a very thin base may leave little shade.
+The scan supplies no solid floor or depth mask. A shadow can cross a scanned object
+in the foreground. Check every stop and turn off the effect if it looks misplaced.
 
 Place or revise Blender models with the layout CLI so movement, selection and source matching
 survive chat edits. Keep extra decorations in your code separate from those saved instances.

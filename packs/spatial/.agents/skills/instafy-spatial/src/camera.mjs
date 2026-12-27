@@ -29,6 +29,36 @@ function guessUp(points, format) {
   return format === 'ply' ? '-y' : 'y';
 }
 
+// A floor can have isolated splats far beneath it. Look for a distinct,
+// broad layer near the bottom, using only the bounded opening-view sample.
+export function floorHint(sample, up) {
+  if (sample.length < 1024) return;
+  const points = sample.map(p => orient(p, up)).sort((a, b) => a[1] - b[1]);
+  const n = points.length;
+  const height = q => points[Math.floor(q * (n - 1))][1];
+  const width = .05 * (height(.95) - height(.05));
+  if (!(width > 0)) return;
+
+  let start = 0, end = 0;
+  for (let i = 0, j = 0; i <= n * .05; i++) {
+    while (j < n && points[j][1] < points[i][1] + width) j++;
+    if (j - i > end - start) { start = i; end = j; }
+  }
+  const count = end - start;
+  if (count < .08 * n) return;
+  // Reject a continuous slope or wall and small patches such as a seat.
+  let next = end;
+  while (next < n && points[next][1] < points[start][1] + 2 * width) next++;
+  if (2 * (next - end) >= count) return;
+  const layer = points.slice(start, end);
+  for (const i of [0, 2]) {
+    const all = axis(points, i), floor = axis(layer, i);
+    if (floor(.9) - floor(.1) <= .25 * (all(.9) - all(.1))) return;
+  }
+  // Favour the visible upper surface over centers below the boards.
+  return layer[Math.floor(.75 * (count - 1))][1];
+}
+
 export function openingView(sample, format, requestedUp) {
   if (sample.length < 1024) return;
   const up = requestedUp ?? guessUp(sample, format);

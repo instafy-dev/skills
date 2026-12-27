@@ -6,25 +6,22 @@ routing_keywords: instafy-spatial, gaussian splat, room scan, spatial layout, pl
 
 # Instafy Spatial
 
-Choose the output the person asked for. Use the **layout editor** for uploading a scan and placing
-models by hand. For a tailored walkthrough, exhibit, model presentation or other spatial website,
-**author the site** using Spark and Three.js. Both read the same layout. Shape the page and interactions
-to the request. Use `instafy-blender` to build or change an object. This skill doesn't capture rooms,
-reconstruct photos, open a camera or start a live AR session.
+Use the layout editor for scans and manual placement. For a custom tour, exhibit or model
+presentation, author a Spark and Three.js site. Both read one layout. Build and change
+objects with `instafy-blender`. This skill cannot capture rooms, reconstruct photos or start AR.
 
 ## Getting started
 
-1. Check for an existing layout in `sites/*/scene.json` and authored files in its `experience/` folder. Continue it when the person asks for another change. Ask which one only when unclear.
-2. Use a private space. A layout and all copies of its inputs are workspace files visible to space members. Keep scans private. Never publish the site, use a public tunnel or send the files to external conversion services.
-3. Use the requested files already in the space. Inspect unfamiliar scans before building a view. If the person wants to upload a scan or arrange items directly in a personal space, open an editable layout. They can choose **+ → Room scan** or **3D model**, then select a model, press **Place** and tap the floor. Use **Align floor** if the floor or up axis looks wrong. If they only want to view a layout, open it read-only.
-4. Confirm what actually loaded, mention any unknown scale and offer one useful next edit. No account connection or API key is required.
+1. Continue the relevant `sites/*/scene.json` and preserve its `experience/` pages. Ask only if ambiguous.
+2. Keep inputs, copies and previews private. All space members can see workspace files. Never publish, tunnel or use external converters.
+3. Reuse workspace files. Inspect unfamiliar scans. For manual edits or uploads in a personal space, open an editable layout. Choose **+ → Room scan** or **3D model**, then select a model, press **Place** and tap the floor. Use **Align floor** for corrections. Otherwise open read-only.
+4. Say what loaded and whether scale is known. Offer one useful edit. No account connection or API key is required.
 
 ## Create and open
 
-Run from the workspace root with Node 22.15+ and npm. Run the CLI directly. It installs its pinned renderer on first use in the project cache or the local home cache. Skip any separate npm install. It prints the resulting layout as JSON.
-Choose a new short folder name once. Quote file paths. Omit `--room` or `--model` for files still to be added.
-Use an empty layout only for uploads or a page where your code supplies the scene.
-For a custom site, run just the creation command here, then follow **Author a site** below.
+Run from the workspace root with Node 22.15+ and npm. The CLI caches its pinned renderer
+on first use and prints JSON. Quote paths and choose a new short folder once. Omit missing inputs.
+For a custom site, run only `create` here, then follow **Author a site**.
 
 ```sh
 node .agents/skills/instafy-spatial/spatial.mjs create sites/studio --title "Studio" --room scans/studio.spz --model stool.glb
@@ -37,10 +34,13 @@ upload and change the layout. In a shared space keep the default read-only mode 
 in chat. Check the returned status is `live` and `restartable` is true. Reopen with the same folder and
 command. Use the private card. Never paste the host. Full 3D needs WebGL 2.
 
-Keep the working preview open while editing. If switching modes requires closing it, check
-the replacement locally first. If preview access for this turn expires, leave existing files
-and previews in place. Report the last verified result and reuse the files next turn. Avoid
-repeated retries or asking the person to sign in again based on a preview error alone.
+Keep the preview live. Test replacements locally before closing it. If access expires,
+report the last verified result and reuse the files next turn. Avoid repeated retries or
+requesting a sign-in based on a preview error alone.
+
+Before and after placing furniture, run `node .agents/skills/instafy-spatial/spatial.mjs check sites/studio --editor --chat`.
+Open the screenshot. Check the room, location and floor contact. Never infer placement from
+a blank frame. If needed, ask the person to tap **Place** or specify a position.
 
 ## Prepare a scan
 
@@ -51,21 +51,20 @@ node "$tool" inspect scans/room.spz
 node "$tool" prepare scans/room.splat room.spz --count 800000
 ```
 
-`inspect` returns count, bounds, format, an up-axis hint and, when possible, an estimated
-`opening` view. Inspect the image before trusting the guess. Only `prepare` needs the optional
-PlayCanvas tool, fetched by npm on first conversion.
-Use a classic .splat file already in the workspace. The editor's file picker only imports SPZ or Gaussian PLY directly. The converter reduces .splat files up to 64 MiB to at most the requested count (default one million)
-and writes SPZ locally. Reduction loses detail. Use the conversion result's `upHint` with `create --up`
-because the output extension alone can't tell you the source orientation.
+`inspect` reports bounds, `upHint` and sometimes an `opening` view and `floorHint`.
+For a new room without calibration, try that floor with `--floor` and the matching `--up`.
+Never use extreme bounds as the floor. Check the image. A ceiling can look like a floor.
+For another axis rerun `inspect` with `--up`. Preserve existing and explicit alignment.
+
+The editor accepts SPZ or Gaussian PLY. Only `prepare` fetches the optional PlayCanvas tool.
+It reduces classic .splat files up to 64 MiB to at most the requested count (default one million),
+losing detail. Pass its `upHint` to `create --up` because SPZ alone can't tell you the source orientation.
 
 ## Author a site
 
-From the workspace root, use a new layout as above or an existing compatible one. Generate the
-starter once. It preserves the editor, assets and model IDs. Edit the site's own `experience/index.html`,
-`style.css` and `main.js` in place. Leave the installed skill and managed viewer files such as
-`stage.js` untouched. The private server serves only these three
-authored files, the shared stage and client, pinned modules, scene and active assets. See
-[authoring examples](references/authoring.md) for cameras, navigation, lighting and shadows.
+Generate the starter once. Edit only `experience/index.html`, `style.css` and `main.js`.
+The private server serves those files, the managed viewer modules, dependencies, scene and
+active assets. Preserve the editor, skill and model IDs. See [authoring examples](references/authoring.md).
 
 ```sh
 tool=.agents/skills/instafy-spatial/spatial.mjs
@@ -77,13 +76,11 @@ node "$tool" check sites/studio
 node "$tool" check sites/studio --view 2 --chat
 ```
 
-`check` uses Instafy's local preview checker on a temporary port. The default checks desktop
-and tall phone. `--chat` checks the same site in a 360 × 415 frame like Studio on a phone.
-Open the returned screenshot paths with the available image viewer. A successful exit
-alone can't establish visual quality. Look for an inverted scan, an obstructed camera, holes,
-floating objects and clipped labels. Try the up axis, floor, or camera poses that address what
-you see. Check again and put the clearest verified view first. If screenshots are unavailable,
-late, or impossible to inspect, say what remains unverified. Keep captures private.
+`check` uses a temporary local port. By default it checks desktop and tall phone.
+`--chat` checks a 360 × 415 Studio frame. Open the private screenshots. Check for inversion,
+obstructions, holes, floating models and clipped labels. Correct alignment or camera poses
+and check again. Put the clearest verified view first. If captures fail, arrive late or
+cannot be inspected, say what remains unverified.
 
 ```sh
 cd sites/studio

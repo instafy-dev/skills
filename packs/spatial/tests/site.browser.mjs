@@ -196,3 +196,43 @@ for (const engine of [chromium, webkit]) test(engine.name() + ' updates framing 
   await page.reload();
   assert.equal(await page.locator('html').getAttribute('data-instafy-ready'), null);
 });
+
+for (const engine of [chromium, webkit]) test(engine.name() + ' waits for the editor scan and each model before capture', async t => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'editor-check-'));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const dir = path.join(tmp, 'scene');
+  create(dir, 'Editor check');
+  update(dir, { type: 'room' }, { name: 'room.ply', bytes: gaussianPly(roomPoints()) });
+  const server = preview(dir, { checkFrame: chatFrame() });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const browser = await engine.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(15000);
+  const frame = page.frameLocator('iframe');
+  const ready = () => page.waitForFunction(() => document.documentElement.dataset.instafyReady === 'true');
+  const hold = async pattern => {
+    const gate = Promise.withResolvers();
+    t.after(() => gate.resolve());
+    await page.route(pattern, async route => { await gate.promise; await route.continue(); }, { times: 1 });
+    return gate.resolve;
+  };
+  const releaseScan = await hold(/\.ply$/);
+  await page.goto('http://127.0.0.1:' + server.address().port + '/chat-check');
+  await frame.getByText('Opening room scan…').waitFor();
+  assert.equal(await page.locator('html').getAttribute('data-instafy-ready'), 'false');
+  releaseScan();
+  await ready();
+  const releaseModel = await hold(/\.glb$/);
+  update(dir, { type: 'add' }, { name: 'art.glb', bytes: triangle() });
+  await frame.locator('#name').getByText('art.glb').waitFor();
+  assert.equal(await page.locator('html').getAttribute('data-instafy-ready'), 'false');
+  releaseModel();
+  await ready();
+  await page.route(/\.ply$/, route => route.abort());
+  await page.reload();
+  await frame.locator('#notice.error').waitFor();
+  assert.equal(await page.locator('html').getAttribute('data-instafy-ready'), 'false');
+});

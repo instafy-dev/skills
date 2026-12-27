@@ -27,6 +27,11 @@ For the room editor, ask “Open an editable room layout for me. I have a scan a
 2. The editor estimates an opening angle and the up direction from the scan when possible. Orbit with one finger and pinch to zoom. Choose **Align floor** to set the up axis, floor height and scale. The floor grid helps line up the scan.
 3. Pick the object, choose **Place** and tap the floor. Turn it in 15° steps or use exact values. Try “Rotate this another 30 degrees” in chat. For a model created in this space, try “Round the corners and make the legs dark green. Leave it where it is.” Keep the original GLB at the top level of the space with its editable Blender files. Spatial checks which copy you selected and keeps its placement when replacing the model.
 
+The editor and new starter pages show soft contact shadows beneath supported models.
+Choose **View controls → Contact shadows** to hide them in the editor without changing
+the saved layout. The shadows assume a flat floor and can overlap scanned furniture.
+An existing custom page can [opt in](.agents/skills/instafy-spatial/references/authoring.md#compose-a-scene).
+
 Use scans you have permission to bring into the space. The preview defaults to view-only. Direct editing lets anyone who can open the preview change the layout and upload files. Keep this mode for personal spaces. Files and prior copies remain in the workspace after removing a model from the layout. On current hosted machines Instafy batches changes for the next workspace save. Allow a few seconds after editing before stopping the machine. On other installations changes stay in local files.
 
 ## What fits
@@ -43,6 +48,12 @@ The optional conversion downloads a pinned PlayCanvas tool through npm on first 
 can reduce scans up to 64 MiB. Keep the original, as reducing the count can lose detail.
 
 A regular point cloud, video or photo needs reconstruction before import. Room scale and floor position require a known reference for accurate placement. The scene is a visual approximation. It does not detect obstacles, measure clearances or launch live AR.
+
+When a scan contains a broad, dense layer near the bottom, `inspect` and `prepare` suggest
+a `floorHint` in scan units along `upHint`. For another orientation, run `inspect` with
+`--up` and the desired axis. Check that the floor grid meets the boards and that the base
+of each model is visible. The hint can pick a ceiling in an inverted scan. It never sets
+the floor or changes a saved layout.
 
 ## Development
 
@@ -79,6 +90,12 @@ a temporary loopback port. Add `--chat` to inspect a 360 × 415 embedded view. N
 keep controls below the scene on short phones and let you tap a stop again to reset its
 camera. An exit code alone does not tell you how the scene looks.
 For local development without that CLI, open the site on the specified loopback port.
+
+To check an editor without creating a custom site, run
+`node "$tool" check sites/studio --editor --chat`. It serves a temporary read-only
+copy of the view and waits for the scan and models to render. Check the returned
+image even when the command succeeds. A timeout or missing image means the view
+is unconfirmed. Older editors may need a reviewed viewer update first.
 
 ## Browser tests
 

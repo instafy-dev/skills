@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-instafy-ready="false">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -121,10 +121,11 @@
   </dialog>
   <dialog id="guide" aria-labelledby="guideTitle">
     <div class="row"><h2 id="guideTitle">View controls</h2><button class="close" aria-label="Close"><svg aria-hidden="true"><use href="#cross"/></svg></button></div>
-    <p>Drag to orbit. Pinch or scroll to zoom. Slide two fingers or use the right mouse button to pan.</p>
-    <p id="editHelp">Tap a model to select it. Choose Place and tap the floor, or enter exact coordinates in metres. Only the flat floor determines placement.</p>
-    <p>Check dimensions against a real measurement before relying on fit. A scan can have gaps.</p>
+    <p>Drag to orbit. Pinch or scroll to zoom. Pan with two fingers or the right mouse button.</p>
+    <p id="editHelp">Tap a model, then choose Place and tap the floor, or enter coordinates in metres.</p>
+    <p>Placement and shadows assume a flat floor. Scans can have gaps. Measure to check fit.</p>
     <button class="choice" id="grid" aria-pressed="true"><svg aria-hidden="true"><use href="#layers"/></svg>Floor grid <small id="gridState">On</small></button>
+    <button class="choice" id="shadows" aria-pressed="true" hidden><svg aria-hidden="true"><use href="#cube"/></svg>Contact shadows <small id="shadowState">On</small></button>
   </dialog>
 </body>
 </html>

@@ -53,6 +53,10 @@ export function triangle(change = () => {}) {
     meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
   };
   change(doc, bin);
+  return glb(doc, bin);
+}
+
+function glb(doc, bin) {
   const json = Buffer.from(JSON.stringify(doc));
   const padded = Math.ceil(json.length/4)*4;
   const header = Buffer.alloc(28 + padded, 32);
@@ -61,6 +65,32 @@ export function triangle(change = () => {}) {
   header.writeUInt32LE(bin.length, 20+padded);
   header.writeUInt32LE(0x004e4942, 24+padded);
   return Buffer.concat([header, bin]);
+}
+
+// One indexed cube instanced as four narrow feet and a broad tabletop.
+// The translated root checks alignment independent of the authored origin.
+export function table(material = {}) {
+  const positions = floats([-.5,0,-.5, .5,0,-.5, .5,0,.5, -.5,0,.5,
+    -.5,1,-.5, .5,1,-.5, .5,1,.5, -.5,1,.5]);
+  const indices = Buffer.from([0,1,2, 0,2,3, 4,6,5, 4,7,6, 0,5,1, 0,4,5,
+    1,6,2, 1,5,6, 2,7,3, 2,6,7, 3,4,0, 3,7,4]);
+  const bin = Buffer.concat([positions, indices]);
+  const nodes = [{ translation: [5, 3, -6], children: [1,2,3,4,5] },
+    { mesh: 0, scale: [1, .08, .7], translation: [0, .64, 0] }];
+  for (const x of [-.4, .4]) for (const z of [-.26, .26]) {
+    nodes.push({ mesh: 0, scale: [.07, .64, .07], translation: [x, 0, z] });
+  }
+  return glb({
+    asset: { version: '2.0' }, scenes: [{ nodes: [0] }], nodes,
+    buffers: [{ byteLength: bin.length }],
+    bufferViews: [{ buffer: 0, byteLength: positions.length },
+      { buffer: 0, byteOffset: positions.length, byteLength: indices.length }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 8, type: 'VEC3',
+      min: [-.5,0,-.5], max: [.5,1,.5] },
+      { bufferView: 1, componentType: 5121, count: indices.length, type: 'SCALAR' }],
+    materials: [material],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1, material: 0 }] }],
+  }, bin);
 }
 
 export function gaussianPly(points = [[-1, 0, 0], [1, 2, 1]]) {

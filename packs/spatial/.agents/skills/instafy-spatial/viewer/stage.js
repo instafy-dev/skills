@@ -1,7 +1,7 @@
 import {
-  Box3, Color, DirectionalLight, FogExp2, GridHelper, Group, HemisphereLight,
+  Box3, CanvasTexture, Color, DirectionalLight, FogExp2, GridHelper, Group, HemisphereLight,
   LoadingManager, Mesh, MeshBasicMaterial, PerspectiveCamera, Plane, Raycaster,
-  RingGeometry, Scene, Vector2, Vector3, WebGLRenderer,
+  PlaneGeometry, RingGeometry, Scene, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -49,7 +49,75 @@ function align(mesh, room) {
   mesh.position.y = -room.floor * room.scale;
 }
 
-export function createStage(canvas, { select, place, notify, failed, presentation = false, autoFrame = !presentation, rendered }) {
+// Project low edges and faces into a small mask once, before applying the
+// instance transform. Separate feet stay separate even under a wide top.
+function floorShadow(offset, bounds) {
+  const { x, y, z } = box(bounds).getSize(new Vector3());
+  const span = Math.max(x, z);
+  if (!(x > 0 && y > 0 && z > 0 && Number.isFinite(span))) return;
+  const size = 128, width = span * 1.6;
+  // Skip complex models rather than stalling a phone or drawing partial feet.
+  const meshes = [];
+  let corners = 0;
+  offset.traverseVisible(mesh => {
+    if (!mesh.isMesh || mesh.material.transparent || mesh.material.opacity < mesh.material.alphaTest) return;
+    const { index, attributes: { position } } = mesh.geometry;
+    const count = index?.count ?? position.count;
+    corners += count;
+    meshes.push({ mesh, index, position, count });
+  });
+  if (!corners || corners > 180000) return;
+  const mask = document.createElement('canvas');
+  mask.width = mask.height = size;
+  const ctx = mask.getContext('2d');
+  if (!ctx) return;
+  const cutoff = .045 * Math.min(y, span);
+  const point = new Vector3();
+  let contacts = 0;
+  offset.updateMatrixWorld(true);
+  for (const { mesh, index, position, count } of meshes) {
+    for (let i = 0; i < count; i += 3) {
+      let low = 0;
+      for (let j = i; j < i + 3; j++) {
+        point.fromBufferAttribute(position, index ? index.getX(j) : j).applyMatrix4(mesh.matrixWorld);
+        if (point.y > cutoff) continue;
+        const u = size * (.5 + point.x / width), v = size * (.5 + point.z / width);
+        if (low === 0) {
+          ctx.beginPath();
+          ctx.moveTo(u, v);
+        } else ctx.lineTo(u, v);
+        low++;
+      }
+      if (low < 2) continue;
+      contacts++;
+      if (low === 3) ctx.fill();
+      ctx.stroke();
+    }
+  }
+  if (!contacts) return;
+  // Draw only the blurred silhouettes onto the texture. The tight edge
+  // meets the foot and the wider, fainter pass fades into the room.
+  const surface = mask.cloneNode();
+  const shade = surface.getContext('2d');
+  if (!shade) return;
+  shade.shadowOffsetX = size;
+  shade.shadowColor = 'rgba(0,0,0,.52)';
+  shade.shadowBlur = 6;
+  shade.drawImage(mask, -size, 0);
+  shade.shadowColor = 'rgba(0,0,0,.34)';
+  shade.shadowBlur = 19;
+  shade.drawImage(mask, -size, 0);
+  const shadow = new Mesh(new PlaneGeometry(width, width), new MeshBasicMaterial({
+    map: new CanvasTexture(surface), transparent: true, depthWrite: false,
+  }));
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.renderOrder = 1; // Above the scan, below the grid and selection ring.
+  shadow.raycast = () => {};
+  return shadow;
+}
+
+export function createStage(canvas, { select, place, notify, failed, presentation = false,
+  autoFrame = !presentation, contactShadows = !presentation, rendered }) {
   const context = canvas.getContext('webgl2', { alpha: false, antialias: false });
   if (!context) throw new Error('WebGL 2 unavailable.');
   const renderer = new WebGLRenderer({ canvas, context });
@@ -75,7 +143,7 @@ export function createStage(canvas, { select, place, notify, failed, presentatio
   const models = new Map();
   let active, frame, disposed, placing = false, spark, scan, scanRequest;
   let panelHeight = 0;
-  let showScan = true, showGrid = !presentation, queue = Promise.resolve();
+  let showScan = true, showGrid = !presentation, showShadows = contactShadows, queue = Promise.resolve();
   const dark = matchMedia('(prefers-color-scheme: dark)');
 
   // Loading the bytes can finish several frames before Spark draws its first sorted splats.
@@ -264,7 +332,15 @@ export function createStage(canvas, { select, place, notify, failed, presentatio
       const center = box(model.bounds).getCenter(new Vector3());
       offset.position.set(-center.x, -model.bounds.min[1], -center.z);
       offset.add(glb);
+      if (contactShadows) {
+        try { entry.shadow = floorShadow(offset, model.bounds); }
+        catch { /* Optional canvas effects must not prevent the model opening. */ }
+      }
       entry.group.add(offset);
+      if (entry.shadow) {
+        entry.shadow.visible = showShadows;
+        entry.group.add(entry.shadow);
+      }
       // Site authors can attach their own children before the GLB arrives.
       entry.loaded = true;
       draw();
@@ -413,6 +489,11 @@ export function createStage(canvas, { select, place, notify, failed, presentatio
     sync, reset, preview,
     panel(height) { panelHeight = height; resize(); },
     grid(value) { showGrid = value; floorGrid(); draw(); },
+    shadows(value) {
+      showShadows = value;
+      for (const { shadow } of models.values()) if (shadow) shadow.visible = value;
+      draw();
+    },
     showRoom(value) {
       showScan = value;
       floorGrid();
