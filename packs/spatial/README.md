@@ -17,6 +17,10 @@ clear viewpoints and check both on a phone-sized screen.” Follow up with “Ad
 each stop and let me see the detail first.” The agent can inspect its own rendered views
 when the machine provides the preview checker and image viewing.
 
+In a new guided tour with at least two stops, choose **Present** in Studio. People
+with access can follow as you switch stops. They can look around and zoom on
+their own screens. Presenting leaves the saved layout and edit permissions alone.
+
 For the room editor, ask “Open an editable room layout for me. I have a scan and a Blender model.”
 
 1. Open the private preview. Use **Add a file** or **+** and choose a room scan. Add a GLB the same way. You can also ask for a Blender model already in the space by name.
