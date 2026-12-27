@@ -94,7 +94,8 @@ For a long build, open the first useful, visually checked view early. Say what i
 what remains. Keep improving the same site. Use the same live and restart checks as for
 the editor. `--site` is view-only. Omit it for the editor. Model and alignment edits refresh
 live. Reload the page after changing authored code.
-Preserve existing customizations on follow-ups. For an older editor see **Update an existing viewer**.
+Preserve existing customizations on follow-ups. A 0.4 viewer can serve a site but lacks
+automatic framing and `stage.modelGroup`. Before relying on these, follow **Update an existing viewer**.
 
 ## Follow-up edits
 

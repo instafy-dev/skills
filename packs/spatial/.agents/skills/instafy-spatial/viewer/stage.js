@@ -82,7 +82,7 @@ export function createStage(canvas, { select, place, notify, failed, presentatio
   let pendingFrame = false;
   function hasContent() {
     if (active.room && showScan && !(scan && spark?.visible && spark.activeSplats > 0)) return false;
-    return [...models.values()].every(entry => entry.group.children.length > 0);
+    return [...models.values()].every(entry => entry.loaded);
   }
 
   // On-demand repaint includes asynchronous Spark sort completions.
@@ -265,6 +265,8 @@ export function createStage(canvas, { select, place, notify, failed, presentatio
       offset.position.set(-center.x, -model.bounds.min[1], -center.z);
       offset.add(glb);
       entry.group.add(offset);
+      // Site authors can attach their own children before the GLB arrives.
+      entry.loaded = true;
       draw();
     } catch {
       if (!signal.aborted) notify('Couldn’t open ' + model.name + '. Try a self-contained GLB.', 'error');
@@ -322,8 +324,10 @@ export function createStage(canvas, { select, place, notify, failed, presentatio
     const selected = state.models.find(m => m.id === state.selected);
     const changedRoom = active?.room?.url !== state.room?.url;
     const aligned = ['up', 'floor', 'scale'].some(k => active?.room?.[k] !== state.room?.[k]);
-    const frameSelection = !active || (autoFrame && (changedRoom || aligned)) ||
-      (!presentation && ((!active.models.length && state.models.length) || needsFocus(selected)));
+    // Align can add the first opening estimate to an older room without changing its axes.
+    const newOpening = JSON.stringify(active?.room?.opening) !== JSON.stringify(state.room?.opening);
+    const frameSelection = !active || (autoFrame && (changedRoom || aligned || newOpening ||
+      (!active.models.length && state.models.length) || needsFocus(selected)));
     active = state;
     pendingFrame = !!rendered;
     if (changedRoom) {
@@ -344,7 +348,7 @@ export function createStage(canvas, { select, place, notify, failed, presentatio
     }
     for (const model of state.models) {
       if (!models.has(model.id)) {
-        const entry = { group: new Group(), url: model.url, request: new AbortController() };
+        const entry = { group: new Group(), url: model.url, loaded: false, request: new AbortController() };
         models.set(model.id, entry);
         scene.add(entry.group);
         queue = queue.then(() => loadModel(model, entry));

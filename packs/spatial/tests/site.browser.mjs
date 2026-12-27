@@ -8,8 +8,8 @@ import path from 'node:path';
 import test from 'node:test';
 import { create, update } from '../.agents/skills/instafy-spatial/src/layout.mjs';
 import { preview } from '../.agents/skills/instafy-spatial/src/preview.mjs';
-import { addSite } from '../.agents/skills/instafy-spatial/src/site.mjs';
-import { gaussianPly, triangle } from './fixtures.mjs';
+import { addSite, chatFrame } from '../.agents/skills/instafy-spatial/src/site.mjs';
+import { gaussianPly, roomPoints, triangle } from './fixtures.mjs';
 
 const { chromium, webkit } = createRequire(import.meta.url)('@playwright/test');
 
@@ -106,4 +106,53 @@ for (const engine of [chromium, webkit]) test(engine.name() + ' renders and reop
   await page.getByRole('button', { name: 'Detail', pressed: true }).waitFor();
   assert.equal(fs.readFileSync(script, 'utf8'), authored);
   assert.deepEqual(errors, []);
+});
+
+for (const engine of [chromium, webkit]) test(engine.name() + ' updates framing and readiness in a chat preview', async t => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'site-chat-'));
+  const dir = path.join(tmp, 'scene');
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  create(dir, 'First view');
+  const scene = update(dir, { type: 'room', up: 'y' }, { name: 'room.ply', bytes: gaussianPly(roomPoints()) });
+  delete scene.room.opening;
+  fs.writeFileSync(path.join(dir, 'scene.json'), JSON.stringify(scene));
+  addSite(dir);
+  const script = path.join(dir, 'experience', 'main.js');
+  fs.writeFileSync(script, fs.readFileSync(script, 'utf8').replace('stage.sync(state);', `
+    window.stage = stage;
+    stage.sync(state);
+    const group = stage.modelGroup(state.selected);
+    if (group) group.add(stage.light.clone());
+  `));
+  const server = preview(dir, { site: true, checkFrame: chatFrame(1) });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const browser = await engine.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(15000);
+  await page.goto('http://127.0.0.1:' + server.address().port + '/chat-check');
+  const ready = () => page.waitForFunction(() => document.documentElement.dataset.instafyReady === 'true');
+  await ready();
+  const frame = page.frames().find(f => f.url().endsWith('/?view=1'));
+  assert.equal(await frame.evaluate(() => window.stage.camera.fov), 46);
+  const aligned = update(dir, { type: 'align', up: 'y' });
+  await frame.waitForFunction(() => window.stage.camera.fov >= 60);
+  assert.deepEqual(await frame.evaluate(() => window.stage.orbit.target.toArray()), aligned.room.opening.target);
+  await ready();
+
+  const gate = Promise.withResolvers();
+  await page.route(/\.glb$/, async route => { await gate.promise; await route.continue(); });
+  update(dir, { type: 'add', x: 8 }, { name: 'art.glb', bytes: triangle() });
+  await frame.waitForFunction(() => window.stage.orbit.target.x === 8);
+  await frame.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.equal(await page.locator('html').getAttribute('data-instafy-ready'), 'false');
+  gate.resolve();
+  await ready();
+
+  // An authored page can omit the marker and use the checker's normal network-idle fallback.
+  fs.writeFileSync(path.join(dir, 'experience', 'index.html'), '<!doctype html><title>Still view</title>');
+  await page.reload();
+  assert.equal(await page.locator('html').getAttribute('data-instafy-ready'), null);
 });

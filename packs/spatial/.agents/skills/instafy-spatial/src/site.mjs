@@ -38,7 +38,7 @@ export function addSite(dir) {
 
 // The installed checker offers a 390 × 844 phone. On the temporary
 // server only, embed the actual site in a shorter Studio-sized frame.
-function chatFrame(view) {
+export function chatFrame(view) {
   return `<!doctype html><html data-instafy-ready="false">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Chat preview</title>
@@ -49,7 +49,11 @@ iframe { border: 0 }</style>
 const frame = document.querySelector('iframe');
 frame.addEventListener('load', () => {
   const page = frame.contentDocument.documentElement;
-  const sync = () => { document.documentElement.dataset.instafyReady = page.dataset.instafyReady === 'true'; };
+  const sync = () => {
+    const marker = document.documentElement.dataset;
+    if (page.dataset.instafyReady === undefined) delete marker.instafyReady;
+    else marker.instafyReady = page.dataset.instafyReady;
+  };
   new MutationObserver(sync).observe(page, { attributes: true, attributeFilter: ['data-instafy-ready'] });
   sync();
 });
