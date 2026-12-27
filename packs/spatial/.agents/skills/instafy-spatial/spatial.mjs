@@ -11,7 +11,7 @@ const commands = {
 const placement = ['x', 'z', 'yaw', 'scale'];
 const alignment = ['floor', 'up', 'scale'];
 const flags = {
-  prepare: ['count'], check: ['view', 'desktop', 'phone'],
+  prepare: ['count'], check: ['view', 'desktop', 'phone', 'chat'],
   create: ['title', 'room', 'model', 'floor', 'up', 'room-scale', ...placement],
   room: alignment, align: alignment, add: placement, move: placement, serve: ['port','edit','site'],
   source: ['glb'], replace: ['expect']
@@ -22,7 +22,7 @@ function parse(argv) {
   if (!Object.hasOwn(commands, command) || !root) {
     throw new Error('Use node spatial.mjs <command> <layout folder> [arguments]. See SKILL.md for examples.');
   }
-  const options = Object.fromEntries((flags[command] || []).map(k => [k, { type: ['edit','site','desktop','phone'].includes(k) ? 'boolean' : 'string' }]));
+  const options = Object.fromEntries((flags[command] || []).map(k => [k, { type: ['edit','site','desktop','phone','chat'].includes(k) ? 'boolean' : 'string' }]));
   // Accept both --z -1 and --z=-1, including signed up axes.
   const args = [];
   for (const arg of rest) {
@@ -86,7 +86,7 @@ async function run() {
     const layout = path.join(staging, 'layout');
     try {
       let scene = create(layout, title);
-      if (room) scene = update(layout, { type:'room', up:up ?? (/\.ply$/i.test(room) ? '-y' : 'y'),
+      if (room) scene = update(layout, { type:'room', ...(up === undefined ? {} : { up }),
         floor:floor ?? 0, scale:scale ?? 1 }, file(room,'room'));
       if (model) scene = update(layout, { type:'add', ...pose }, file(model,'model'));
       fs.renameSync(layout, dir);

@@ -66,6 +66,12 @@ function assertScene(scene) {
       }
       requireValue(box.min.every((v,i) => v <= box.max[i]), 'Inverted bounds.');
     }
+    if (room && item.opening !== undefined) {
+      const view = item.opening;
+      requireValue(axes.includes(view?.up) && [view.eye, view.target].every(v =>
+        Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) &&
+        (view.eye[0] !== view.target[0] || view.eye[2] !== view.target[2]), 'Invalid room viewpoint.');
+    }
     const fields = room ? ['up','scale','floor'] : ['x','z','yaw','scale'];
     requireValue(fields.every(key => Object.hasOwn(item, key)), 'Missing placement values.');
     adjust(item, item, fields);
@@ -96,13 +102,13 @@ export function create(dir, title = 'Room layout') {
   return scene;
 }
 
-function importAsset(dir, kind, file, writes) {
+function importAsset(dir, kind, file, writes, up) {
   const name = label(file.name);
   const ext = path.extname(name).slice(1).toLowerCase();
   const bytes = file.bytes;
   requireValue(kind === 'room' ? ['spz','ply'].includes(ext) : ext === 'glb',
     kind === 'room' ? 'Choose a Gaussian .spz or .ply scan.' : 'Choose a Blender .glb model.');
-  const metadata = kind === 'room' ? inspectRoom(bytes, ext) : inspectModel(bytes);
+  const metadata = kind === 'room' ? inspectRoom(bytes, ext, up) : inspectModel(bytes);
   const digest = createHash('sha256').update(bytes).digest('hex');
   const url = 'assets/' + digest + '.' + ext;
   const target = path.join(dir, url);
@@ -166,10 +172,21 @@ function apply(dir, scene, action, file, writes) {
     requireValue(!scene.room, 'This layout already has a scan. Start another layout to use a different room.');
     const room = { scale: 1, floor: 0, up: /\.ply$/i.test(file.name) ? '-y' : 'y' };
     adjust(room, { ...room, ...action }, ['up','floor','scale']);
-    scene.room = { ...importAsset(dir, 'room', file, writes), ...room };
+    const scan = importAsset(dir, 'room', file, writes, action.up);
+    if (scan.opening) room.up = scan.opening.up;
+    scene.room = { ...scan, ...room };
   } else if (type === 'align') {
     requireValue(scene.room, 'First import a room scan.');
-    adjust(scene.room, action, ['up','floor','scale']);
+    const room = scene.room;
+    adjust(room, action, ['up','floor','scale']);
+    // Reuse the estimate for scale and floor changes. An explicit up
+    // adjustment can also frame an older layout without reimporting.
+    if (action.up && room.opening?.up !== room.up) {
+      const bytes = readFile(path.join(dir, room.url), limits.room);
+      const { opening } = inspectRoom(bytes, path.extname(room.url).slice(1), room.up);
+      if (opening) room.opening = opening;
+      else delete room.opening;
+    }
   } else if (type === 'add') {
     requireValue(scene.models.length < modelLimit, 'Use up to 12 models in one layout.');
     const model = { id: 'm-' + randomUUID().replaceAll('-', '').slice(0,12), x: 0, z: 0, yaw: 0, scale: 1 };

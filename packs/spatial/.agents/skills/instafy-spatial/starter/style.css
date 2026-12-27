@@ -10,3 +10,14 @@ nav { bottom: env(safe-area-inset-bottom); display: flex; justify-content: safe 
 button { flex: none; padding: 11px 16px; background: #14251fe6; border: 1px solid #fff3; border-radius: 24px; color: inherit; font: inherit; cursor: pointer }
 button[aria-pressed=true] { background: white; color: #14251f }
 button:focus-visible { outline: 3px solid #5ae6bb; outline-offset: 2px }
+
+/* Studio already names the site. Leave the centre and the bottom of
+   a short in-chat view clear of captions, title and navigation. */
+@media (max-width: 767px) and (max-height: 500px) {
+  body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: 100dvh }
+  canvas { height: 100%; min-height: 0 }
+  header { padding: 8px; background: none }
+  h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  nav { position: static; padding: 5px 8px max(5px, env(safe-area-inset-bottom)) }
+  button { padding: 10px 13px; font-size: 14px; min-height: 44px }
+}

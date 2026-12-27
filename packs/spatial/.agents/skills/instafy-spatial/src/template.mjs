@@ -18,6 +18,7 @@ const versions = [
   '3e8de0b1f0ee00990fce7b74a041fb2cd462a2c48413f3b471c874ca5e6fd7b0', // live edits after a history restore
   '0c9f09107b3b13441ef9375a7289fb107eac7128f9a52c686e6220896d21b645', // resume after a stalled layout check
   'd5eb9aac4baf6e5ddc7444e53050a1bd651d3e249464bbb0c01a7d31956859d0', // authored Spark sites
+  '36529abf54819e9709b3e3e58213934ccdad61e6c050f17b1fb2759562b6ce87', // first view from scan geometry
 ];
 
 const hash = data => createHash('sha256').update(data).digest('hex');

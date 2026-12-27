@@ -3,7 +3,7 @@ import test from 'node:test';
 import zlib from 'node:zlib';
 import { inspectModel, inspectRoom } from '../.agents/skills/instafy-spatial/src/inspect.mjs';
 
-import { fields, floats, gaussianPly, ply, spz, triangle } from './fixtures.mjs';
+import { fields, floats, gaussianPly, ply, roomPoints, spz, triangle } from './fixtures.mjs';
 
 const expected = { count: 2, bounds: { min: [-1, -2, -3], max: [1, 2, 3] } };
 test('Gaussian PLY reads actual field offsets and leaves native axes intact', () => {
@@ -106,4 +106,24 @@ test('GLB rejects external resources, non-static or malformed data and excessive
 
 test('room imports must fit the hosted workspace blob limit', () => {
   assert.throws(() => inspectRoom(Buffer.alloc(20 * 1024 ** 2 + 1), 'spz'), /20 MiB/);
+});
+
+test('the opening camera uses detail above the floor, skips near obstructions and respects requested axes', () => {
+  const points = roomPoints();
+  const camera = (sample, up) => inspectRoom(gaussianPly(sample), 'ply', up).opening;
+  const { up, eye, target } = camera(points);
+  assert.equal(up, 'y');
+  assert.ok(Math.hypot(target[0], target[2]) < .2 && target[1] > .4 && target[1] < 1.8);
+  assert.ok(Math.hypot(eye[0], eye[2]) < 3 && eye[1] > target[1]);
+  const moved = camera([...points, ...Array(80).fill(eye), [500, -200, 300]]);
+  assert.ok(Math.hypot(moved.eye[0] - eye[0], moved.eye[2] - eye[2]) > 1);
+  assert.ok(Math.hypot(moved.target[0], moved.target[2]) < .2);
+  assert.equal(camera(points.map(([x, y, z]) => [x + 20, 2 - y, -z])).up, '-y');
+  for (const sign of [-1, 1]) {
+    const axis = sign === 1 ? 'z' : '-z';
+    const rotated = points.map(([x, y, z]) => [x, -sign * z, sign * y]);
+    assert.deepEqual(camera(rotated, axis), { up: axis, eye, target });
+  }
+  assert.equal(camera(points.slice(0, 100)), undefined);
+  assert.equal(camera(points.map(([x, , z]) => [x, 0, z])), undefined);
 });

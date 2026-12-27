@@ -36,17 +36,43 @@ export function addSite(dir) {
   return { files: siteFiles.map(name => 'experience/' + name) };
 }
 
+// The installed checker offers a 390 × 844 phone. On the temporary
+// server only, embed the actual site in a shorter Studio-sized frame.
+export function chatFrame(view) {
+  return `<!doctype html><html data-instafy-ready="false">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chat preview</title>
+<style>body { margin: 0; background: #e8ebe9; display: grid; place-content: center; height: 100dvh }
+iframe { border: 0 }</style>
+<iframe title="Chat preview" width="360" height="415" src="/?view=${view}"></iframe>
+<script>
+const frame = document.querySelector('iframe');
+frame.addEventListener('load', () => {
+  const page = frame.contentDocument.documentElement;
+  const sync = () => {
+    const marker = document.documentElement.dataset;
+    if (page.dataset.instafyReady === undefined) delete marker.instafyReady;
+    else marker.instafyReady = page.dataset.instafyReady;
+  };
+  new MutationObserver(sync).observe(page, { attributes: true, attributeFilter: ['data-instafy-ready'] });
+  sync();
+});
+</script></html>`;
+}
+
 // Use a fresh loopback port, separate from any live card or thumbnail.
-export async function checkSite(dir, { view, desktop, phone }) {
+export async function checkSite(dir, { view, desktop, phone, chat }) {
   if (view !== undefined && (!Number.isSafeInteger(view) || view < 1)) throw new Error('Use a view number starting at 1.');
+  if (chat && (phone || desktop)) throw new Error('Use --chat by itself or with --view.');
   if (phone && desktop) throw new Error('Omit both size flags to check both sizes.');
   const { preview } = await import('./preview.mjs');
-  const server = preview(dir, { site: true });
+  const server = preview(dir, { site: true, checkFrame: chat && chatFrame(view ?? 1) });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   try {
     const args = ['preview', 'check', '--port', String(server.address().port), '--json'];
-    if (view) args.push('--path', '/?view=' + view);
+    if (chat) args.push('--path', '/chat-check', '--phone');
+    else if (view) args.push('--path', '/?view=' + view);
     if (desktop || phone) args.push(desktop ? '--desktop' : '--phone');
     const child = spawn('instafy', args, { stdio: 'inherit', timeout: 120000 });
     const [code] = await once(child, 'close');

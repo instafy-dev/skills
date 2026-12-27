@@ -49,7 +49,7 @@ function align(mesh, room) {
   mesh.position.y = -room.floor * room.scale;
 }
 
-export function createStage(canvas, { select, place, notify, failed, presentation = false, rendered }) {
+export function createStage(canvas, { select, place, notify, failed, presentation = false, autoFrame = !presentation, rendered }) {
   const context = canvas.getContext('webgl2', { alpha: false, antialias: false });
   if (!context) throw new Error('WebGL 2 unavailable.');
   const renderer = new WebGLRenderer({ canvas, context });
@@ -82,7 +82,7 @@ export function createStage(canvas, { select, place, notify, failed, presentatio
   let pendingFrame = false;
   function hasContent() {
     if (active.room && showScan && !(scan && spark?.visible && spark.activeSplats > 0)) return false;
-    return [...models.values()].every(entry => entry.group.children.length > 0);
+    return [...models.values()].every(entry => entry.loaded);
   }
 
   // On-demand repaint includes asynchronous Spark sort completions.
@@ -116,12 +116,18 @@ export function createStage(canvas, { select, place, notify, failed, presentatio
     draw();
   }
 
+  let usingOpening = false;
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height || disposed) return;
     renderer.setPixelRatio(Math.min(Math.max(window.devicePixelRatio || 1, 1.4), 2, Math.sqrt(2300000 / (width * height))));
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
+    if (autoFrame) {
+      // Preserve horizontal coverage in a narrow chat, with a limit on distortion.
+      const fit = 360 / Math.PI * Math.atan(Math.tan(Math.PI / 6) / camera.aspect);
+      camera.fov = usingOpening ? Math.max(60, Math.min(96, fit)) : 46;
+    }
     // Keep the visual centre above the model controls on short phone screens.
     const bottom = active?.models.length ? (active.selected && !active.readOnly ? 116 : 62) : 0;
     if (presentation) camera.updateProjectionMatrix();
@@ -168,7 +174,28 @@ export function createStage(canvas, { select, place, notify, failed, presentatio
     const selected = active?.models.find(m => m.id === active.selected);
     let distance = 4;
     const direction = room ? new Vector3(0.36, 0.22, 1) : new Vector3(0.6, 0.49, 1);
-    if (room?.bounds) {
+    const view = autoFrame && room?.opening;
+    usingOpening = !!view && view.up === room.up;
+    if (usingOpening) {
+      target.fromArray(view.target);
+      direction.fromArray(view.eye).sub(target);
+      distance = direction.length() * room.scale;
+      target.y -= room.floor;
+      target.multiplyScalar(room.scale);
+      if (selected) {
+        // Approach from the sampled clear space. Looking from the nearest
+        // outer wall instead can hide the entire selection on reopen.
+        const object = box(selected.bounds).getSize(new Vector3()).multiplyScalar(selected.scale);
+        const eye = target.clone().addScaledVector(direction, room.scale);
+        target.set(selected.x, object.y / 2, selected.z);
+        const offset = eye.sub(target);
+        const size = Math.max(.04, object.length());
+        distance = Math.max(size * 1.5, Math.min(size * 2.5, offset.length()));
+        if (Math.hypot(offset.x, offset.z) > size * .25) direction.copy(offset);
+        const span = Math.hypot(direction.x, direction.z);
+        direction.y = Math.max(span * .25, Math.min(span * .85, direction.y));
+      }
+    } else if (room?.bounds) {
       const corners = roomFrame(room);
       const size = corners.getSize(new Vector3());
       corners.getCenter(target);
@@ -203,7 +230,7 @@ export function createStage(canvas, { select, place, notify, failed, presentatio
     }
     camera.position.copy(direction.normalize().multiplyScalar(distance).add(target));
     camera.far = Math.max(500, distance * 10);
-    camera.updateProjectionMatrix();
+    resize();
     orbit.target.copy(target);
     orbit.update();
     floorGrid();
@@ -238,6 +265,8 @@ export function createStage(canvas, { select, place, notify, failed, presentatio
       offset.position.set(-center.x, -model.bounds.min[1], -center.z);
       offset.add(glb);
       entry.group.add(offset);
+      // Site authors can attach their own children before the GLB arrives.
+      entry.loaded = true;
       draw();
     } catch {
       if (!signal.aborted) notify('Couldn’t open ' + model.name + '. Try a self-contained GLB.', 'error');
@@ -294,8 +323,11 @@ export function createStage(canvas, { select, place, notify, failed, presentatio
   function sync(state) {
     const selected = state.models.find(m => m.id === state.selected);
     const changedRoom = active?.room?.url !== state.room?.url;
-    const frameSelection = !active || (!presentation &&
-      (changedRoom || (!active.models.length && state.models.length) || needsFocus(selected)));
+    const aligned = ['up', 'floor', 'scale'].some(k => active?.room?.[k] !== state.room?.[k]);
+    // Align can add the first opening estimate to an older room without changing its axes.
+    const newOpening = JSON.stringify(active?.room?.opening) !== JSON.stringify(state.room?.opening);
+    const frameSelection = !active || (autoFrame && (changedRoom || aligned || newOpening ||
+      (!active.models.length && state.models.length) || needsFocus(selected)));
     active = state;
     pendingFrame = !!rendered;
     if (changedRoom) {
@@ -316,7 +348,7 @@ export function createStage(canvas, { select, place, notify, failed, presentatio
     }
     for (const model of state.models) {
       if (!models.has(model.id)) {
-        const entry = { group: new Group(), url: model.url, request: new AbortController() };
+        const entry = { group: new Group(), url: model.url, loaded: false, request: new AbortController() };
         models.set(model.id, entry);
         scene.add(entry.group);
         queue = queue.then(() => loadModel(model, entry));
@@ -326,8 +358,8 @@ export function createStage(canvas, { select, place, notify, failed, presentatio
     floorGrid();
     preview(selected, state.room);
     theme();
-    resize();
     if (frameSelection) reset();
+    else resize();
   }
 
   const ray = new Raycaster();
@@ -373,11 +405,11 @@ export function createStage(canvas, { select, place, notify, failed, presentatio
   document.addEventListener('visibilitychange', draw);
   canvas.addEventListener('webglcontextlost', failed);
   theme();
-  resize();
   reset();
   return {
     // Site authors can compose ordinary Three.js objects with the same live scene.
     scene, camera, orbit, renderer, light, draw,
+    modelGroup(id) { return models.get(id)?.group; },
     sync, reset, preview,
     panel(height) { panelHeight = height; resize(); },
     grid(value) { showGrid = value; floorGrid(); draw(); },

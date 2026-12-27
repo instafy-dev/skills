@@ -20,7 +20,7 @@ when the machine provides the preview checker and image viewing.
 For the room editor, ask “Open an editable room layout for me. I have a scan and a Blender model.”
 
 1. Open the private preview. Use **Add a file** or **+** and choose a room scan. Add a GLB the same way. You can also ask for a Blender model already in the space by name.
-2. Orbit with one finger and pinch to zoom. Choose **Align floor** to set the up axis, floor height and scale. The floor grid helps line up the scan.
+2. The editor estimates an opening angle and the up direction from the scan when possible. Orbit with one finger and pinch to zoom. Choose **Align floor** to set the up axis, floor height and scale. The floor grid helps line up the scan.
 3. Pick the object, choose **Place** and tap the floor. Turn it in 15° steps or use exact values. Try “Rotate this another 30 degrees” in chat. For a model created in this space, try “Round the corners and make the legs dark green. Leave it where it is.” Keep the original GLB at the top level of the space with its editable Blender files. Spatial checks which copy you selected and keeps its placement when replacing the model.
 
 Use scans you have permission to bring into the space. The preview defaults to view-only. Direct editing lets anyone who can open the preview change the layout and upload files. Keep this mode for personal spaces. Files and prior copies remain in the workspace after removing a model from the layout. On current hosted machines Instafy batches changes for the next workspace save. Allow a few seconds after editing before stopping the machine. On other installations changes stay in local files.
@@ -65,12 +65,15 @@ tool=.agents/skills/instafy-spatial/spatial.mjs
 node "$tool" site sites/studio
 # Customize the three files in sites/studio/experience, then look at both screenshots
 node "$tool" check sites/studio
+node "$tool" check sites/studio --chat
 node "$tool" serve sites/studio --site --port 5146
 ```
 
 The [authoring guide](.agents/skills/instafy-spatial/references/authoring.md) includes
 camera and lighting examples. The checker uses an installed Instafy CLI with Chromium on
-a temporary loopback port. An exit code alone does not tell you how the scene looks.
+a temporary loopback port. Add `--chat` to inspect a 360 × 415 embedded view. New tours
+keep controls below the scene on short phones and let you tap a stop again to reset its
+camera. An exit code alone does not tell you how the scene looks.
 For local development without that CLI, open the site on the specified loopback port.
 
 ## Browser tests

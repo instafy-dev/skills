@@ -62,7 +62,7 @@ test('the authored site exposes only its three page files and shared dependencie
   addSite(dir);
   const site = await serve(t, dir, true);
   fs.writeFileSync(path.join(root, 'notes.txt'), 'working notes');
-  for (const route of ['/notes.txt','/experience/notes.txt','/.template.json','/viewer.js','/viewer.css']) {
+  for (const route of ['/chat-check','/notes.txt','/experience/notes.txt','/.template.json','/viewer.js','/viewer.css']) {
     assert.equal((await site(route)).status, 404);
   }
   fs.unlinkSync(path.join(root, 'main.js'));
@@ -80,8 +80,8 @@ test('the checker uses a temporary read-only server and propagates the Instafy c
     fs.writeFileSync(path.join(cwd, 'instafy'), `#!/usr/bin/env node
 const args = process.argv.slice(2);
 const url = 'http://127.0.0.1:' + args[args.indexOf('--port')+1];
-Promise.all([fetch(url+'/main.js'), fetch(url+'/scene.json')]).then(async ([page,scene]) => {
-  console.log(JSON.stringify({args, status: page.status, readOnly: (await scene.json()).readOnly}));
+Promise.all([fetch(url+'/main.js'), fetch(url+'/scene.json'), fetch(url+'/chat-check')]).then(async ([page,scene,chat]) => {
+  console.log(JSON.stringify({args, status: page.status, frame: await chat.text(), readOnly: (await scene.json()).readOnly}));
   process.exitCode = 4;
 });
 `, { mode: 0o700 });
@@ -90,6 +90,14 @@ Promise.all([fetch(url+'/main.js'), fetch(url+'/scene.json')]).then(async ([page
     });
     assert.throws(() => check('--view', '0'), /starting at 1/);
     assert.throws(() => check('--desktop', '--phone'), /both size/);
+    assert.throws(() => check('--chat', '--desktop'), /by itself/);
+    assert.throws(() => check('--chat', '--phone'), /by itself/);
+    assert.throws(() => check('--view', '3', '--chat'), error => {
+      const { args, frame } = JSON.parse(error.stdout);
+      assert.deepEqual(args.slice(4), ['--json','--path','/chat-check','--phone']);
+      assert.match(frame, /width="360" height="415" src="\/\?view=3"/);
+      return true;
+    });
     assert.throws(() => check('--view', '2', '--phone'), error => {
       assert.equal(error.status, 4);
       const { args, status, readOnly } = JSON.parse(error.stdout);

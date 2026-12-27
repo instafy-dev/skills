@@ -39,7 +39,7 @@ async function body(req, limit) {
 
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.glb': 'model/gltf-binary' };
 
-export function preview(dir, { edit = false, site = false, noteWrite, registry = path.join(os.homedir(), '.instafy/cli-preview-state.json') } = {}) {
+export function preview(dir, { edit = false, site = false, checkFrame, noteWrite, registry = path.join(os.homedir(), '.instafy/cli-preview-state.json') } = {}) {
   load(dir);
   if (site && edit) throw new Error('Authored sites are view only.');
   if (site) siteFile(dir, 'index.html');
@@ -89,6 +89,10 @@ export function preview(dir, { edit = false, site = false, noteWrite, registry =
       }
       ensure(['GET','HEAD'].includes(req.method), 405, 'Unsupported method.');
       if (route === '/scene.json') return send(load(dir));
+      if (site && checkFrame && route === '/chat-check') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        return res.end(checkFrame);
+      }
       let file;
       let limit = 5 * 1024 ** 2;
       if (vendors.has(route)) file = path.join(modules, vendors.get(route));

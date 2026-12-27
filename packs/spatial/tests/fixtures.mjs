@@ -67,3 +67,14 @@ export function gaussianPly(points = [[-1, 0, 0], [1, 2, 1]]) {
   const values = points.flatMap(([x, y, z]) => [z, x, y, 1, 0, 0, 0, -3, -3, -3, 1, 0, 0, 0]);
   return ply([['vertex ' + points.length, 'float', fields]], floats(values));
 }
+
+export function roomPoints() {
+  // A short central cylinder in an open room with a tall, sparse perimeter.
+  const points = [];
+  for (let i = 0; i < 80; i++) {
+    const x = Math.cos(i * Math.PI / 40), z = Math.sin(i * Math.PI / 40);
+    for (let j = 0; j < 20; j++) points.push([.65 * x, .4 + 1.4 * j / 20, .6 * z]);
+    for (let j = 0; j < 8; j++) points.push([3 * x, 4 * j / 7, 3 * z]);
+  }
+  return points;
+}

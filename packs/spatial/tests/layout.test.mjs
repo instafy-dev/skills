@@ -8,7 +8,7 @@ import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { create, load, update } from '../.agents/skills/instafy-spatial/src/layout.mjs';
-import { gaussianPly, spz, triangle } from './fixtures.mjs';
+import { gaussianPly, roomPoints, spz, triangle } from './fixtures.mjs';
 
 const cli = fileURLToPath(new URL('../.agents/skills/instafy-spatial/spatial.mjs', import.meta.url));
 
@@ -51,6 +51,34 @@ test('restart between commands, place a second instance and replace just the sel
   assert.equal(run('remove', 'selected').selected, null);
   assert.throws(() => run('move', 'selected', '--z', '1'), /No selection/);
   assert.deepEqual(fs.readFileSync(path.join(dir, first.models[0].url)), original);
+});
+
+test('camera estimation survives reopen, respects explicit alignment and can upgrade an older layout', t => {
+  const { dir, write, run } = workspace(t);
+  const bytes = gaussianPly(roomPoints());
+  write('demo.ply', bytes);
+  write('model.glb', triangle());
+  const first = run('create', '--room', 'demo.ply', '--model', 'model.glb', '--x', '2');
+  assert.equal(first.room.up, 'y');
+  assert.equal(first.room.opening.up, 'y');
+  const adjusted = run('align', '--scale', '0.5', '--floor', '0.1');
+  assert.deepEqual(adjusted.room.opening, first.room.opening);
+  const file = path.join(dir, 'scene.json');
+  fs.writeFileSync(file, JSON.stringify({
+    ...adjusted, room: { ...adjusted.room, opening: { up: 'y', eye: [3], target: [0] } }
+  }));
+  assert.throws(() => load(dir), /viewpoint/);
+  delete adjusted.room.opening;
+  fs.writeFileSync(file, JSON.stringify(adjusted));
+  assert.deepEqual(run('show'), adjusted);
+  const upgraded = run('align', '--up', 'y');
+  assert.deepEqual(upgraded.room.opening, first.room.opening);
+  const flipped = run('align', '--up', '-y');
+  assert.equal(flipped.room.up, '-y');
+  assert.ok(!flipped.room.opening || flipped.room.opening.up === '-y');
+  assert.equal(flipped.selected, first.selected);
+  assert.deepEqual(flipped.models, first.models);
+  assert.deepEqual(fs.readFileSync(path.join(dir, flipped.room.url)), bytes);
 });
 
 test('resolve a saved instance by bytes and replace just that copy after a restart', t => {
