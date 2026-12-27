@@ -86,7 +86,7 @@ Rules:
 | Pack | Skills | Notes |
 | --- | --- | --- |
 | [bookkeeping](./packs/bookkeeping/) | freefinance (books-at planned) | Austrian small-business books with FreeFinance as the system of record |
-| [spatial](./packs/spatial/) | instafy-spatial | Arrange Blender models in a scanned room and edit the layout from a private preview or chat |
+| [spatial](./packs/spatial/) | instafy-spatial | Create interactive Spark websites, guided tours and editable room layouts from scans and Blender models |
 | [team](./packs/team/) | notion (slack, discord planned) | The tools a team talks and writes in, starting with Notion pages and databases |
 
 ## Using a skill with an interactive artifact

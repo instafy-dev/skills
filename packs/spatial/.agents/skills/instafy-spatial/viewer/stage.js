@@ -49,7 +49,7 @@ function align(mesh, room) {
   mesh.position.y = -room.floor * room.scale;
 }
 
-export function createStage(canvas, { select, place, notify, failed }) {
+export function createStage(canvas, { select, place, notify, failed, presentation = false, rendered }) {
   const context = canvas.getContext('webgl2', { alpha: false, antialias: false });
   if (!context) throw new Error('WebGL 2 unavailable.');
   const renderer = new WebGLRenderer({ canvas, context });
@@ -57,7 +57,7 @@ export function createStage(canvas, { select, place, notify, failed }) {
   const camera = new PerspectiveCamera(46, 1, 0.01, 500);
   const orbit = new OrbitControls(camera, canvas);
   orbit.minDistance = 0.04;
-  orbit.maxPolarAngle = Math.PI / 2 - 0.01;
+  if (!presentation) orbit.maxPolarAngle = Math.PI / 2 - 0.01;
   orbit.screenSpacePanning = false;
   const light = new DirectionalLight(0xfff7ee, 2.45);
   light.position.set(3, 5, 2);
@@ -75,8 +75,15 @@ export function createStage(canvas, { select, place, notify, failed }) {
   const models = new Map();
   let active, frame, disposed, placing = false, spark, scan, scanRequest;
   let panelHeight = 0;
-  let showScan = true, showGrid = true, queue = Promise.resolve();
+  let showScan = true, showGrid = !presentation, queue = Promise.resolve();
   const dark = matchMedia('(prefers-color-scheme: dark)');
+
+  // Loading the bytes can finish several frames before Spark draws its first sorted splats.
+  let pendingFrame = false;
+  function hasContent() {
+    if (active.room && showScan && !(scan && spark?.visible && spark.activeSplats > 0)) return false;
+    return [...models.values()].every(entry => entry.group.children.length > 0);
+  }
 
   // On-demand repaint includes asynchronous Spark sort completions.
   function draw() {
@@ -89,9 +96,14 @@ export function createStage(canvas, { select, place, notify, failed }) {
       } catch {
         if (spark?.visible) {
           spark.visible = false;
-          notify('Couldn’t render the scan. Try a smaller room file.');
+          notify('Couldn’t render the scan. Try a smaller room file.', 'error');
           draw();
         } else failed();
+        return;
+      }
+      if (pendingFrame && hasContent()) {
+        pendingFrame = false;
+        rendered();
       }
     });
   }
@@ -112,7 +124,8 @@ export function createStage(canvas, { select, place, notify, failed }) {
     camera.aspect = width / height;
     // Keep the visual centre above the model controls on short phone screens.
     const bottom = active?.models.length ? (active.selected && !active.readOnly ? 116 : 62) : 0;
-    camera.setViewOffset(width, height, 0, Math.min(height * 0.25, ((panelHeight && width < 700 ? panelHeight : bottom) - 40) / 2), width, height);
+    if (presentation) camera.updateProjectionMatrix();
+    else camera.setViewOffset(width, height, 0, Math.min(height * 0.25, ((panelHeight && width < 700 ? panelHeight : bottom) - 40) / 2), width, height);
     draw();
   }
 
@@ -198,7 +211,7 @@ export function createStage(canvas, { select, place, notify, failed }) {
   }
 
   function highlight(model, point) {
-    ring.visible = !!model;
+    ring.visible = !!model && !presentation;
     if (model) {
       const size = box(model.bounds).getSize(new Vector3());
       ring.position.set(point?.x ?? model.x, 0.002, point?.z ?? model.z);
@@ -227,7 +240,7 @@ export function createStage(canvas, { select, place, notify, failed }) {
       entry.group.add(offset);
       draw();
     } catch {
-      if (!signal.aborted) notify('Couldn’t open ' + model.name + '. Try a self-contained GLB.');
+      if (!signal.aborted) notify('Couldn’t open ' + model.name + '. Try a self-contained GLB.', 'error');
     }
   }
 
@@ -252,7 +265,7 @@ export function createStage(canvas, { select, place, notify, failed }) {
       draw();
     } catch {
       candidate?.dispose();
-      if (!signal.aborted) notify('Couldn’t open the room scan. You can still arrange models on the grid.');
+      if (!signal.aborted) notify('Couldn’t open the room scan.' + (presentation ? '' : ' You can still arrange models on the grid.'), 'error');
     }
   }
 
@@ -281,8 +294,10 @@ export function createStage(canvas, { select, place, notify, failed }) {
   function sync(state) {
     const selected = state.models.find(m => m.id === state.selected);
     const changedRoom = active?.room?.url !== state.room?.url;
-    const frameSelection = !active || changedRoom || (!active.models.length && state.models.length) || needsFocus(selected);
+    const frameSelection = !active || (!presentation &&
+      (changedRoom || (!active.models.length && state.models.length) || needsFocus(selected)));
     active = state;
+    pendingFrame = !!rendered;
     if (changedRoom) {
       scanRequest?.abort();
       scan?.removeFromParent();
@@ -331,7 +346,7 @@ export function createStage(canvas, { select, place, notify, failed }) {
     if (placing && !event.buttons) highlight(active.models.find(m => m.id === active.selected), cast(event));
   });
   canvas.addEventListener('pointerup', event => {
-    if (!down || down.pointerId !== event.pointerId || !active) return;
+    if (presentation || !down || down.pointerId !== event.pointerId || !active) return;
     down = null;
     const point = cast(event);
     if (placing) {
@@ -361,6 +376,8 @@ export function createStage(canvas, { select, place, notify, failed }) {
   resize();
   reset();
   return {
+    // Site authors can compose ordinary Three.js objects with the same live scene.
+    scene, camera, orbit, renderer, light, draw,
     sync, reset, preview,
     panel(height) { panelHeight = height; resize(); },
     grid(value) { showGrid = value; floorGrid(); draw(); },
