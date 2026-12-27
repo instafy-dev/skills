@@ -35,8 +35,12 @@ instafy preview open --title "Studio" --serve-cmd "node ../../.agents/skills/ins
 For editing, append `--edit` **inside** the serve command, after `{port}`. This lets **every preview viewer**
 upload and change the layout. In a shared space keep the default read-only mode and make requested edits
 in chat. Check the returned status is `live` and `restartable` is true. Reopen with the same folder and
-command. To change modes close the previous preview first. Use the private card. Never paste the host.
-If rendering fails, check `show` and report what you could verify. Full 3D needs WebGL 2.
+command. Use the private card. Never paste the host. Full 3D needs WebGL 2.
+
+Keep the working preview open while editing. If switching modes requires closing it, check
+the replacement locally first. If preview access for this turn expires, leave existing files
+and previews in place. Report the last verified result and reuse the files next turn. Avoid
+repeated retries or asking the person to sign in again based on a preview error alone.
 
 ## Prepare a scan
 
@@ -47,8 +51,9 @@ node "$tool" inspect scans/room.spz
 node "$tool" prepare scans/room.splat room.spz --count 800000
 ```
 
-`inspect` returns the count, bounds, format and an up-axis hint. Check the image before trusting
-that hint. Only `prepare` needs the optional PlayCanvas tool, fetched by npm on first conversion.
+`inspect` returns count, bounds, format, an up-axis hint and, when possible, an estimated
+`opening` view. Inspect the image before trusting the guess. Only `prepare` needs the optional
+PlayCanvas tool, fetched by npm on first conversion.
 Use a classic .splat file already in the workspace. The editor's file picker only imports SPZ or Gaussian PLY directly. The converter reduces .splat files up to 64 MiB to at most the requested count (default one million)
 and writes SPZ locally. Reduction loses detail. Use the conversion result's `upHint` with `create --up`
 because the output extension alone can't tell you the source orientation.
@@ -57,20 +62,24 @@ because the output extension alone can't tell you the source orientation.
 
 From the workspace root, use a new layout as above or an existing compatible one. Generate the
 starter once. It preserves the editor, assets and model IDs. Edit the site's own `experience/index.html`,
-`style.css` and `main.js` in place, never the installed skill. The private server serves only these three
+`style.css` and `main.js` in place. Leave the installed skill and managed viewer files such as
+`stage.js` untouched. The private server serves only these three
 authored files, the shared stage and client, pinned modules, scene and active assets. See
 [authoring examples](references/authoring.md) for cameras, navigation, lighting and shadows.
 
 ```sh
 tool=.agents/skills/instafy-spatial/spatial.mjs
 node "$tool" site sites/studio
-# Customize the files, then check the first frame and any additional views
+# First inspect the view in a short chat frame
+node "$tool" check sites/studio --chat
+# After customization, check desktop and tall phone, then individual stops
 node "$tool" check sites/studio
-node "$tool" check sites/studio --view 2 --desktop
+node "$tool" check sites/studio --view 2 --chat
 ```
 
-`check` uses Instafy's local preview checker on a temporary port, with desktop and phone sizes by
-default. Open the returned screenshot paths with the available image viewer. A successful exit
+`check` uses Instafy's local preview checker on a temporary port. The default checks desktop
+and tall phone. `--chat` checks the same site in a 360 × 415 frame like Studio on a phone.
+Open the returned screenshot paths with the available image viewer. A successful exit
 alone can't establish visual quality. Look for an inverted scan, an obstructed camera, holes,
 floating objects and clipped labels. Try the up axis, floor, or camera poses that address what
 you see. Check again and put the clearest verified view first. If screenshots are unavailable,
@@ -81,8 +90,10 @@ cd sites/studio
 instafy preview open --title "Studio" --serve-cmd "node ../../.agents/skills/instafy-spatial/spatial.mjs serve . --site --port {port}" --start --no-thumbnail --json
 ```
 
-Use the same live and restart checks as for the editor. `--site` is view-only. Omit it for the
-editor. Model and alignment edits refresh live. Reload the page after changing authored code.
+For a long build, open the first useful, visually checked view early. Say what is ready and
+what remains. Keep improving the same site. Use the same live and restart checks as for
+the editor. `--site` is view-only. Omit it for the editor. Model and alignment edits refresh
+live. Reload the page after changing authored code.
 Preserve existing customizations on follow-ups. For an older editor see **Update an existing viewer**.
 
 ## Follow-up edits
@@ -106,7 +117,7 @@ node "$tool" remove sites/studio selected
 
 - One scan per layout. `room` adds the first scan. For another room create another layout.
 - World Y is up. X and Z locate each object's base centre on the floor in metres. Positive yaw rotates around +Y in degrees. Changes are absolute. For “30 cm along X” add 0.30 to the current X. The model scale is a uniform multiplier. Use `replace` after a Blender revision to preserve ID and pose.
-- Room `up` accepts `y` (default SPZ), `-y` (default PLY), `z` or `-z`. Floor is height along that up axis in source units before scaling. Room scale means metres per scan unit. Use `--room-scale` at creation. Use a known reference length to calibrate. Report placement as approximate without one. A splat has no reliable collision surface. Do not promise clearances, occlusion or physical fit.
+- Room `up` accepts `y`, `-y`, `z` or `-z`. New imports estimate the Y direction when detail is concentrated at one end. Otherwise SPZ uses `y` and PLY uses `-y`. Supply `--up` to override. Floor is height along that up axis in source units before scaling. Room scale means metres per scan unit. Use `--room-scale` at creation. Use a known reference length to calibrate. Report placement as approximate without one. A splat has no reliable collision surface. Do not promise clearances, occlusion or physical fit.
 - `show` after edits to verify the result. The preview refreshes automatically. Direct edits write to the current machine. Check that the normal workspace save includes the layout before promising it will survive machine replacement. Removal detaches instances and preserves source files.
 - Accept standard SPZ v2–4 without extensions or LOD, or binary little-endian Gaussian PLY, up to 1 million splats and 20 MiB. Use up to 12 static self-contained triangle GLBs, each up to 12 MiB, with simple materials and no textures, external references, compression, rigs or animation. Ask for a compatible export if needed. Prefer small scans for phones.
 
@@ -143,4 +154,6 @@ Show the proposed files and any local edits. Leave conflicts and layouts without
 After approval of a ready plan, run `node "$tool" apply sites/studio PLAN_ID` with that exact
 plan ID. On an interrupted update, check that the writer has stopped, review the recovery with
 the owner and use `node "$tool" recover sites/studio PLAN_ID` to restore the previous files.
-Plan again after recovery. Reopen the preview and verify the saved layout and poses.
+Plan again after recovery. Reopen the preview and verify the saved layout and poses. After
+an upgrade, `align` with the existing `--up` can add a missing opening view when requested.
+An upgrade leaves the authored files under `experience/` unchanged.

@@ -25,7 +25,7 @@ for (const engine of [chromium, webkit]) test(engine.name() + ' renders and reop
   const authored = fs.readFileSync(script, 'utf8').replace('const views = [];', `const views = [
     {label:'Overview', eye:[2,2,4], target:[0,0,0], fov:50, portraitFov:67},
     {label:'Detail', eye:[0,1,1], target:[0,0,0]}
-  ];`).replace('light.position.set', 'window.testCamera = camera; light.position.set');
+  ];`).replace('light.position.set', 'window.testCamera = camera; window.testStage = stage; light.position.set');
   fs.writeFileSync(script, authored);
   const server = preview(dir, { site: true });
   server.listen(0, '127.0.0.1');
@@ -45,6 +45,32 @@ for (const engine of [chromium, webkit]) test(engine.name() + ' renders and reop
   assert.equal(await page.locator('html').getAttribute('data-instafy-ready'), 'false');
   gate.resolve();
   await ready();
+  assert.ok(await page.evaluate(() => window.testCamera.fov > 52));
+  const original = await page.evaluate(() => window.testCamera.position.toArray());
+  await page.setViewportSize({ width: 360, height: 415 });
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('canvas');
+    return canvas.clientHeight < 415 && window.testCamera.aspect === 360 / canvas.clientHeight;
+  });
+  const layout = await page.evaluate(() => ({
+    nav: document.querySelector('nav').getBoundingClientRect().top,
+    stage: document.querySelector('canvas').getBoundingClientRect().bottom,
+    title: document.querySelector('h1').getBoundingClientRect().height,
+    position: window.testCamera.position.toArray(),
+    width: document.documentElement.scrollWidth,
+  }));
+  assert.ok(layout.nav >= layout.stage);
+  assert.ok(layout.title <= 1);
+  assert.equal(layout.width, 360);
+  assert.deepEqual(layout.position, original);
+  await page.mouse.move(110, 180);
+  await page.mouse.down();
+  await page.mouse.move(340, 210, { steps: 5 });
+  await page.mouse.up();
+  const offset = await page.evaluate(() => window.testCamera.position.x);
+  assert.ok(Math.abs(offset) > .05 && Math.abs(offset) < .7);
+  await page.getByRole('button', { name: 'Detail' }).click();
+  assert.deepEqual(await page.evaluate(() => window.testCamera.position.toArray()), original);
   const detail = await page.screenshot();
   await page.getByRole('button', { name: 'Overview' }).click();
   await page.getByRole('button', { name: 'Overview', pressed: true }).waitFor();
@@ -66,6 +92,15 @@ for (const engine of [chromium, webkit]) test(engine.name() + ' renders and reop
   update(dir, { type: 'move', id: scene.selected, x: 1.5 });
   const result = await (await changed).json();
   assert.equal(result.models[0].x, 1.5);
+  await page.waitForFunction(id => window.testStage.modelGroup(id)?.position.x === 1.5, scene.selected);
+  const old = await page.evaluate(id => window.testStage.modelGroup(id).uuid, scene.selected);
+  update(dir, { type: 'replace', id: scene.selected }, {
+    name: 'revised.glb', bytes: triangle(d => { d.nodes[1].scale[0] = 4; })
+  });
+  await page.waitForFunction(([id, previous]) => {
+    const group = window.testStage.modelGroup(id);
+    return group?.children.length && group.uuid !== previous && group.position.x === 1.5;
+  }, [scene.selected, old]);
   await page.reload();
   await ready();
   await page.getByRole('button', { name: 'Detail', pressed: true }).waitFor();

@@ -15,8 +15,9 @@ function fail(message) {
   console.error(message);
 }
 function start() {
-  const stage = createStage(document.querySelector('canvas'), {
-    presentation: true,
+  const canvas = document.querySelector('canvas');
+  const stage = createStage(canvas, {
+    presentation: true, autoFrame: !views.length,
     notify(message, kind) {
       if (kind === 'error') fail(message);
       else if (message) status.textContent = message;
@@ -27,15 +28,17 @@ function start() {
   const { camera, orbit, light, draw } = stage;
   light.position.set(3, 5, 2);
 
-  const portrait = matchMedia('(orientation: portrait)');
   let current;
   function fit() {
-    if (!current) return;
-    camera.fov = (portrait.matches && current.portraitFov) || current.fov || 52;
+    if (!current || !canvas.clientWidth) return;
+    const aspect = canvas.clientWidth / canvas.clientHeight;
+    const fov = current.fov || 52;
+    const wider = 360 / Math.PI * Math.atan(Math.tan(fov * Math.PI / 360) / aspect);
+    camera.fov = aspect < 1 ? current.portraitFov || Math.max(fov, Math.min(96, wider)) : fov;
     camera.updateProjectionMatrix();
     draw();
   }
-  portrait.addEventListener('change', fit);
+  new ResizeObserver(fit).observe(canvas);
 
   function visit(index) {
     const view = views[index];
@@ -44,6 +47,18 @@ function start() {
     camera.position.fromArray(view.eye);
     fit();
     orbit.target.fromArray(view.target);
+    // Keep a guided stop near the chosen angle. Tap it again to reset.
+    const delta = camera.position.clone().sub(orbit.target);
+    const heading = Math.atan2(delta.x, delta.z);
+    const polar = Math.atan2(Math.hypot(delta.x, delta.z), delta.y);
+    orbit.enablePan = false;
+    orbit.rotateSpeed = .4;
+    orbit.minAzimuthAngle = heading - .5;
+    orbit.maxAzimuthAngle = heading + .5;
+    orbit.minPolarAngle = Math.max(0, polar - .35);
+    orbit.maxPolarAngle = Math.min(Math.PI, polar + .35);
+    orbit.minDistance = delta.length() * .6;
+    orbit.maxDistance = delta.length() * 1.3;
     orbit.update();
     for (const [i, button] of [...nav.children].entries()) {
       button.setAttribute('aria-pressed', String(i === index));

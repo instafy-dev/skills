@@ -1,6 +1,7 @@
 import zlib from 'node:zlib';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { openingView } from './camera.mjs';
 import { modules } from './dependencies.mjs';
 
 const { Matrix4, Quaternion, Vector3 } = await import(pathToFileURL(path.join(modules, 'three/build/three.module.js')));
@@ -173,26 +174,28 @@ function spz(file, add) {
 
 // Center bounds in native file axes. Spark does not flip either format.
 // Typical SPZ is +Y up, while many COLMAP-derived PLYs use -Y up.
-export function inspectRoom(bytes, extension) {
+export function inspectRoom(bytes, extension, up) {
   const file = bytesOf(bytes, limits.room), box = bounds();
   check(extension === 'ply' || extension === 'spz', 'Choose a .ply or .spz room.');
   // A few very remote splats can dwarf a room. Sample for the camera only,
   // keeping exact bounds and every splat for rendering and measurement.
-  const sample = [[], [], []];
+  const sample = [];
   let index = 0;
   function add(x, y, z, count) {
     box.add(x, y, z);
     if (count >= 256 && index++ % Math.ceil(count / 8192) === 0) {
-      sample[0].push(x); sample[1].push(y); sample[2].push(z);
+      sample.push([x, y, z]);
     }
   }
   try {
     const count = (extension === 'ply' ? ply : spz)(file, add);
     const room = { count, bounds: box.range };
-    if (sample[0].length) {
-      for (const axis of sample) axis.sort((a, b) => a - b);
-      const tail = Math.floor(sample[0].length * 0.05);
-      const focus = { min: sample.map(a => a[tail]), max: sample.map(a => a.at(-1 - tail)) };
+    if (sample.length) {
+      const opening = openingView(sample, extension, up);
+      if (opening) room.opening = opening;
+      const axes = [0, 1, 2].map(i => sample.map(p => p[i]).sort((a, b) => a - b));
+      const tail = Math.floor(sample.length * 0.05);
+      const focus = { min: axes.map(a => a[tail]), max: axes.map(a => a.at(-1 - tail)) };
       const span = b => Math.hypot(...b.max.map((v, i) => v - b.min[i]));
       if (span(focus) > 0 && span(room.bounds) > 3 * span(focus)) room.focusBounds = focus;
     }
