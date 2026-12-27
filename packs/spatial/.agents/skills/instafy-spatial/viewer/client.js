@@ -16,7 +16,7 @@ function accept(scene, tag) {
   return scene;
 }
 
-export function watchScene(onScene, onError) {
+export function watchScene(onScene, onError, { refreshOnRecovery = false } = {}) {
   receive = onScene;
   let closed = false, previousError, pending, next;
   async function poll() {
@@ -32,6 +32,9 @@ export function watchScene(onScene, onError) {
       if (!response.ok) throw new Error('Can’t reach the layout. Reopen this preview if the machine stopped.');
       const scene = await response.json();
       if (closed || started !== writes) return;
+      // An authored page can re-render to clear its offline state. Leave
+      // unchanged editor drafts alone after a temporary loss of service.
+      if (previousError && refreshOnRecovery) previous = undefined;
       accept(scene, response.headers.get('X-Spatial-Revision'));
       previousError = undefined;
     } catch (error) {

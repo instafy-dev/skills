@@ -1,6 +1,7 @@
 import http from 'node:http';
 import path from 'node:path';
 import os from 'node:os';
+import { siteFiles, siteFile } from './site.mjs';
 import { modules, vendors } from './dependencies.mjs';
 import { limits, load, readFile, revisionTag, update, viewerFiles } from './layout.mjs';
 
@@ -38,8 +39,10 @@ async function body(req, limit) {
 
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.glb': 'model/gltf-binary' };
 
-export function preview(dir, { edit = false, noteWrite, registry = path.join(os.homedir(), '.instafy/cli-preview-state.json') } = {}) {
+export function preview(dir, { edit = false, site = false, noteWrite, registry = path.join(os.homedir(), '.instafy/cli-preview-state.json') } = {}) {
   load(dir);
+  if (site && edit) throw new Error('Authored sites are view only.');
+  if (site) siteFile(dir, 'index.html');
   let saving = false;
   return http.createServer({ requestTimeout: 180000 }, async (req, res) => {
     res.setHeader('Referrer-Policy', 'no-referrer');
@@ -89,8 +92,11 @@ export function preview(dir, { edit = false, noteWrite, registry = path.join(os.
       let file;
       let limit = 5 * 1024 ** 2;
       if (vendors.has(route)) file = path.join(modules, vendors.get(route));
+      else if (site && (route === '/' || siteFiles.includes(route.slice(1)))) {
+        file = siteFile(dir, route === '/' ? 'index.html' : route.slice(1));
+      }
       else if (route === '/') file = path.join(dir,'index.html');
-      else if (viewerFiles.includes(route.slice(1))) file = path.join(dir,route.slice(1));
+      else if ((site ? ['client.js','stage.js'] : viewerFiles).includes(route.slice(1))) file = path.join(dir,route.slice(1));
       else if (route.startsWith('/assets/')) {
         const scene = load(dir);
         ensure([scene.room, ...scene.models].some(item => item && '/' + item.url === route), 404, 'Asset unavailable.');

@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "name": "instafy-spatial",
-  "version": "0.3.0",
-  "description": "Place 3D models in a scan of your room and keep editing the layout.",
+  "version": "0.4.0",
+  "description": "Turn scans and 3D models into interactive websites, guided tours or room layouts you can edit in chat.",
   "license": "MIT",
   "entry": "spatial.mjs",
   "settings": [],

@@ -1,0 +1,74 @@
+// Optional WebGL checks use the same Playwright installation as the editor tests.
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { create, update } from '../.agents/skills/instafy-spatial/src/layout.mjs';
+import { preview } from '../.agents/skills/instafy-spatial/src/preview.mjs';
+import { addSite } from '../.agents/skills/instafy-spatial/src/site.mjs';
+import { gaussianPly, triangle } from './fixtures.mjs';
+
+const { chromium, webkit } = createRequire(import.meta.url)('@playwright/test');
+
+for (const engine of [chromium, webkit]) test(engine.name() + ' renders and reopens an authored tour', async t => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'site-browser-'));
+  const dir = path.join(tmp, 'scene');
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  create(dir, 'Small tour');
+  update(dir, { type: 'room', up: 'y' }, { name: 'tour.ply', bytes: gaussianPly([[0, 0, 0], [1, 0, 0]]) });
+  const scene = update(dir, { type: 'add' }, { name: 'art.glb', bytes: triangle() });
+  addSite(dir);
+  const script = path.join(dir, 'experience', 'main.js');
+  const authored = fs.readFileSync(script, 'utf8').replace('const views = [];', `const views = [
+    {label:'Overview', eye:[2,2,4], target:[0,0,0], fov:50, portraitFov:67},
+    {label:'Detail', eye:[0,1,1], target:[0,0,0]}
+  ];`).replace('light.position.set', 'window.testCamera = camera; light.position.set');
+  fs.writeFileSync(script, authored);
+  const server = preview(dir, { site: true });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const browser = await engine.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 640 } });
+  page.setDefaultTimeout(15000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const gate = Promise.withResolvers();
+  await page.route(/\.glb$/, async route => { await gate.promise; await route.continue(); });
+  const ready = () => page.locator('html[data-instafy-ready="true"]').waitFor({ state: 'attached' });
+  await page.goto('http://127.0.0.1:' + server.address().port + '/?view=2');
+  await page.getByRole('button', { name: 'Detail', pressed: true }).waitFor();
+  assert.equal(await page.locator('html').getAttribute('data-instafy-ready'), 'false');
+  gate.resolve();
+  await ready();
+  const detail = await page.screenshot();
+  await page.getByRole('button', { name: 'Overview' }).click();
+  await page.getByRole('button', { name: 'Overview', pressed: true }).waitFor();
+  assert.notDeepEqual(await page.screenshot(), detail);
+  assert.equal(await page.evaluate(() => window.testCamera.fov), 67);
+  await page.setViewportSize({ width: 900, height: 480 });
+  await page.waitForFunction(() => window.testCamera.aspect === 900 / 480 && window.testCamera.fov === 50);
+  const projected = await page.evaluate(() => {
+    const m = window.testCamera.projectionMatrix.elements;
+    return m[5] / m[0];
+  });
+  assert.ok(Math.abs(projected - 900 / 480) < 1e-6, 'Projection must follow the resized canvas.');
+  await page.route(/scene\.json$/, route => route.fulfill({ status: 503 }), { times: 1 });
+  await page.locator('html[data-instafy-ready="false"]').waitFor({ state: 'attached' });
+  await ready();
+  await page.getByRole('button', { name: 'Overview', pressed: true }).waitFor();
+  const changed = page.waitForResponse(async r => r.url().endsWith('/scene.json') &&
+    r.status() === 200 && (await r.json()).revision > scene.revision);
+  update(dir, { type: 'move', id: scene.selected, x: 1.5 });
+  const result = await (await changed).json();
+  assert.equal(result.models[0].x, 1.5);
+  await page.reload();
+  await ready();
+  await page.getByRole('button', { name: 'Detail', pressed: true }).waitFor();
+  assert.equal(fs.readFileSync(script, 'utf8'), authored);
+  assert.deepEqual(errors, []);
+});

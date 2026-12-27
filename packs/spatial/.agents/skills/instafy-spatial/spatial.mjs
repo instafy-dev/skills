@@ -4,14 +4,16 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 
 const commands = {
+  inspect: 0, prepare: 1, site: 0, check: 0,
   create: 0, room: 1, add: 1, move: 1, replace: 2, select: 1,
   remove: 1, align: 0, show: 0, source: 1, serve: 0, plan: 0, apply: 1, recover: 1
 };
 const placement = ['x', 'z', 'yaw', 'scale'];
 const alignment = ['floor', 'up', 'scale'];
 const flags = {
+  prepare: ['count'], check: ['view', 'desktop', 'phone'],
   create: ['title', 'room', 'model', 'floor', 'up', 'room-scale', ...placement],
-  room: alignment, align: alignment, add: placement, move: placement, serve: ['port','edit'],
+  room: alignment, align: alignment, add: placement, move: placement, serve: ['port','edit','site'],
   source: ['glb'], replace: ['expect']
 };
 
@@ -20,7 +22,7 @@ function parse(argv) {
   if (!Object.hasOwn(commands, command) || !root) {
     throw new Error('Use node spatial.mjs <command> <layout folder> [arguments]. See SKILL.md for examples.');
   }
-  const options = Object.fromEntries((flags[command] || []).map(k => [k, { type: k === 'edit' ? 'boolean' : 'string' }]));
+  const options = Object.fromEntries((flags[command] || []).map(k => [k, { type: ['edit','site','desktop','phone'].includes(k) ? 'boolean' : 'string' }]));
   // Accept both --z -1 and --z=-1, including signed up axes.
   const args = [];
   for (const arg of rest) {
@@ -30,7 +32,7 @@ function parse(argv) {
   }
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options });
   if (positionals.length !== commands[command]) throw new Error('Wrong argument count for ' + command + '.');
-  for (const key of ['floor','room-scale','port', ...placement]) {
+  for (const key of ['floor','room-scale','port','count','view', ...placement]) {
     if (key in values) {
       if (!values[key].trim() || !Number.isFinite(Number(values[key]))) throw new Error('Expected a number for ' + key + '.');
       values[key] = Number(values[key]);
@@ -41,6 +43,14 @@ function parse(argv) {
 
 async function run() {
   const { command, dir, args: [first, second], options } = parse(process.argv.slice(2));
+  if (command === 'inspect' || command === 'prepare') {
+    const { inspectScan, prepareScan } = await import('./src/scan.mjs');
+    return command === 'inspect' ? inspectScan(dir) : prepareScan(dir, first, options.count);
+  }
+  if (command === 'site' || command === 'check') {
+    const { addSite, checkSite } = await import('./src/site.mjs');
+    return command === 'site' ? addSite(dir) : checkSite(dir, options);
+  }
   if (['plan', 'apply', 'recover'].includes(command)) {
     const { updateViewer } = await import('./src/template.mjs');
     return updateViewer(dir, command, first);
@@ -48,7 +58,8 @@ async function run() {
   const { create, load, update, revisionTag, readFile, limits, source } = await import('./src/layout.mjs');
   const file = (name, kind) => ({ name: path.basename(name), bytes: readFile(name, limits[kind]) });
   if (command === 'serve') {
-    const { port, edit } = options;
+    const { port, edit, site } = options;
+    if (edit && site) throw new Error('Use --edit for the layout editor or --site for the authored page.');
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Supply --port with the preview port.');
     const { preview } = await import('./src/preview.mjs');
     // The hosted CLI ships Instafy's shared website save owner. It batches
@@ -56,7 +67,7 @@ async function run() {
     const adapter = '/opt/instafy-cli/dist/bind/src/save-owner.mjs';
     const saves = edit && fs.existsSync(adapter) ? await import(adapter) : null;
     const owner = saves?.ownSiteWrites(dir, { label: 'Spatial layout', log: (_, text) => console.error(text) });
-    const server = preview(dir, { edit, noteWrite: owner && saves.noteSiteWrite });
+    const server = preview(dir, { edit, site, noteWrite: owner && saves.noteSiteWrite });
     if (owner) {
       for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => server.close());
       server.once('close', () => saves.releaseSiteWrites(dir));

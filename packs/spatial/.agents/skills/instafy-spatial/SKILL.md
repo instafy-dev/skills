@@ -1,27 +1,30 @@
 ---
 name: instafy-spatial
-description: Import an existing Gaussian room scan, place Blender GLBs on its floor, and keep editing the same layout in a private Instafy preview and chat.
-routing_keywords: instafy-spatial, gaussian splat, room scan, spatial layout, place furniture, try some furniture, scanned room, .spz, gaussian ply
+description: Build and refine private Spark and Three.js websites from Gaussian scans or GLBs, including guided tours, interactive exhibits and room layouts with Blender models.
+routing_keywords: instafy-spatial, gaussian splat, room scan, spatial layout, place furniture, try some furniture, scanned room, .spz, gaussian ply, splat viewer, splat tour, spark renderer, .splat, guided 3d tour, 3d exhibit, 3d walkthrough, gaussian splatting
 ---
 
 # Instafy Spatial
 
-Use this for arranging objects inside a scanned space. For building or changing the object itself, use
-`instafy-blender` and bring back a static GLB. This skill doesn't capture rooms, reconstruct photos,
-open a camera or start a live AR session.
+Choose the output the person asked for. Use the **layout editor** for uploading a scan and placing
+models by hand. For a tailored walkthrough, exhibit, model presentation or other spatial website,
+**author the site** using Spark and Three.js. Both read the same layout. Shape the page and interactions
+to the request. Use `instafy-blender` to build or change an object. This skill doesn't capture rooms,
+reconstruct photos, open a camera or start a live AR session.
 
 ## Getting started
 
-1. Check for an existing layout in `sites/*/scene.json`. Continue it when the person asks for another change. Ask which one only when unclear.
+1. Check for an existing layout in `sites/*/scene.json` and authored files in its `experience/` folder. Continue it when the person asks for another change. Ask which one only when unclear.
 2. Use a private space. A layout and all copies of its inputs are workspace files visible to space members. Keep scans private. Never publish the site, use a public tunnel or send the files to external conversion services.
-3. Use the requested files already in the space. If the person wants to upload a scan or arrange items directly in a personal space, open an editable layout. They can choose **+ → Room scan** or **3D model**, then select a model, press **Place** and tap the floor. Use **Align floor** if the floor or up axis looks wrong. If they only want to view a layout, open it read-only.
+3. Use the requested files already in the space. Inspect unfamiliar scans before building a view. If the person wants to upload a scan or arrange items directly in a personal space, open an editable layout. They can choose **+ → Room scan** or **3D model**, then select a model, press **Place** and tap the floor. Use **Align floor** if the floor or up axis looks wrong. If they only want to view a layout, open it read-only.
 4. Confirm what actually loaded, mention any unknown scale and offer one useful next edit. No account connection or API key is required.
 
 ## Create and open
 
 Run from the workspace root with Node 22.15+ and npm. Run the CLI directly. It installs its pinned renderer on first use in the project cache or the local home cache. Skip any separate npm install. It prints the resulting layout as JSON.
 Choose a new short folder name once. Quote file paths. Omit `--room` or `--model` for files still to be added.
-Use an empty layout only when opening it for uploads.
+Use an empty layout only for uploads or a page where your code supplies the scene.
+For a custom site, run just the creation command here, then follow **Author a site** below.
 
 ```sh
 node .agents/skills/instafy-spatial/spatial.mjs create sites/studio --title "Studio" --room scans/studio.spz --model stool.glb
@@ -34,6 +37,53 @@ upload and change the layout. In a shared space keep the default read-only mode 
 in chat. Check the returned status is `live` and `restartable` is true. Reopen with the same folder and
 command. To change modes close the previous preview first. Use the private card. Never paste the host.
 If rendering fails, check `show` and report what you could verify. Full 3D needs WebGL 2.
+
+## Prepare a scan
+
+```sh
+tool=.agents/skills/instafy-spatial/spatial.mjs
+node "$tool" inspect scans/room.spz
+# For classic 32-byte .splat files only, preserve the original and choose a new output
+node "$tool" prepare scans/room.splat room.spz --count 800000
+```
+
+`inspect` returns the count, bounds, format and an up-axis hint. Check the image before trusting
+that hint. Only `prepare` needs the optional PlayCanvas tool, fetched by npm on first conversion.
+Use a classic .splat file already in the workspace. The editor's file picker only imports SPZ or Gaussian PLY directly. The converter reduces .splat files up to 64 MiB to at most the requested count (default one million)
+and writes SPZ locally. Reduction loses detail. Use the conversion result's `upHint` with `create --up`
+because the output extension alone can't tell you the source orientation.
+
+## Author a site
+
+From the workspace root, use a new layout as above or an existing compatible one. Generate the
+starter once. It preserves the editor, assets and model IDs. Edit the site's own `experience/index.html`,
+`style.css` and `main.js` in place, never the installed skill. The private server serves only these three
+authored files, the shared stage and client, pinned modules, scene and active assets. See
+[authoring examples](references/authoring.md) for cameras, navigation, lighting and shadows.
+
+```sh
+tool=.agents/skills/instafy-spatial/spatial.mjs
+node "$tool" site sites/studio
+# Customize the files, then check the first frame and any additional views
+node "$tool" check sites/studio
+node "$tool" check sites/studio --view 2 --desktop
+```
+
+`check` uses Instafy's local preview checker on a temporary port, with desktop and phone sizes by
+default. Open the returned screenshot paths with the available image viewer. A successful exit
+alone can't establish visual quality. Look for an inverted scan, an obstructed camera, holes,
+floating objects and clipped labels. Try the up axis, floor, or camera poses that address what
+you see. Check again and put the clearest verified view first. If screenshots are unavailable,
+late, or impossible to inspect, say what remains unverified. Keep captures private.
+
+```sh
+cd sites/studio
+instafy preview open --title "Studio" --serve-cmd "node ../../.agents/skills/instafy-spatial/spatial.mjs serve . --site --port {port}" --start --no-thumbnail --json
+```
+
+Use the same live and restart checks as for the editor. `--site` is view-only. Omit it for the
+editor. Model and alignment edits refresh live. Reload the page after changing authored code.
+Preserve existing customizations on follow-ups. For an older editor see **Update an existing viewer**.
 
 ## Follow-up edits
 
