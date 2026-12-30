@@ -326,6 +326,7 @@ test("dashboard template actions use the installed binder without calling Notion
   assert.equal(plan.versions.at(-1), receipt.version);
   assert.ok(plan.versions.includes("75eeb9ac3065937087df8a9bcba57c31b671af093a18b44a946940e3b8b0d0dd"));
   assert.ok(plan.versions.includes("ee97bc19f0c18fae09952dacae09022e8b7bba7bb9f8618626cf34367b32afa4"));
+  assert.ok(plan.versions.includes("7ae4626468227b36f4159dae2de6edbf385a7e7299d7f4eb1bb72ea81d6e7cdc"));
   for (const action of ["apply", "recover"]) {
     await assert.rejects(invoke(action, "brief"), /plan ID/);
     const planId = "c".repeat(64);
