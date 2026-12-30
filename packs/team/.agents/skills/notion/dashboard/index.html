@@ -15,6 +15,7 @@
     <h1>Team brief</h1>
     <p id="sync" role="status">Loading the shared board…</p>
     <div id="board" hidden>
+      <a class="jump" href="#send-note">Send a note <span aria-hidden="true">↓</span></a>
       <section>
         <h2>Checklist <span id="count"></span></h2>
         <progress aria-label="Checklist progress"></progress>
@@ -23,7 +24,7 @@
         <ul id="updates"></ul>
       </section>
       <section>
-        <h2>Send a note</h2>
+        <h2 id="send-note" tabindex="-1">Send a note</h2>
         <p>Everyone on this board can read your proposal. The owner reviews it before it reaches Notion.</p>
         <div id="changed" hidden>
           <p role="alert">This board changed while you were writing. Check the latest updates before sending.</p>

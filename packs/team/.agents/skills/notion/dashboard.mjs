@@ -13,6 +13,7 @@ const files = ["index.html", "board.css", "board.js", "bound.json", "handlers/pr
 const versions = [
   "75eeb9ac3065937087df8a9bcba57c31b671af093a18b44a946940e3b8b0d0dd", // a6de789
   "ee97bc19f0c18fae09952dacae09022e8b7bba7bb9f8618626cf34367b32afa4", // aabb8f6
+  "7ae4626468227b36f4159dae2de6edbf385a7e7299d7f4eb1bb72ea81d6e7cdc",
 ];
 const template = JSON.parse(regularBytes(join(directory(import.meta.dirname, "dashboard"), "bound.json")));
 const digest = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
