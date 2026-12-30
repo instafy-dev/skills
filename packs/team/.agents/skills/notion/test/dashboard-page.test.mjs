@@ -36,9 +36,10 @@ test("the board survives failed controls and records, then keeps only unsent dra
     records: () => [],
     on(name, listener) { events[name] = listener; },
   };
+  const window = { ...element(), instafyBind: bind };
   await runInNewContext(source, {
     document: { querySelector: find, createElement: element },
-    window: { ...element(), instafyBind: bind },
+    window,
     fetch: async () => ({ ok: true, json: async () => data }),
   });
   assert.equal(find("#board").hidden, false);
@@ -72,7 +73,10 @@ test("the board survives failed controls and records, then keeps only unsent dra
   type("Still writing");
   events.done({ mine: true, id: "two" });
   data.revision = "b";
-  await find("#refresh").click();
+  const sync = find("#sync").textContent;
+  const refreshing = window.focus();
+  assert.equal(find("#sync").textContent, sync, "the first tap must not move its target while the frame gains focus");
+  await refreshing;
   assert.equal(note.value, "Still writing");
   assert.equal(form.elements.revision.value, "a");
   assert.equal(find("button").disabled, true);

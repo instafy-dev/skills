@@ -113,7 +113,8 @@ async function refresh(manual = false) {
   if (button.disabled) return;
   button.disabled = true;
   loadForm();
-  find("#sync").textContent = "Loading the shared board…";
+  // A tap can focus the frame before the click. Keep the date in place so the link below stays under the finger.
+  if (!board || manual) find("#sync").textContent = "Loading the shared board…";
   try {
     await bind?.ready;
     const response = await fetch("data/records/board.json", { cache: "no-store" });
