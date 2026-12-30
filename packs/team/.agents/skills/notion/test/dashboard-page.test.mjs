@@ -76,6 +76,15 @@ test("the board survives failed controls and records, then keeps only unsent dra
   assert.equal(note.value, "Still writing");
   assert.equal(form.elements.revision.value, "a");
   assert.equal(find("button").disabled, true);
+  assert.equal(find("#changed").hidden, false);
+  elements["[name=revision]"] = form.elements.revision;
+  elements["[name=note]"] = note;
+  note.focus = () => {};
+  find("#changed button").click();
+  assert.equal(find("#changed").hidden, true);
+  assert.equal(find("button").disabled, false);
+  assert.equal(form.elements.revision.value, "b");
+  assert.equal(note.value, "Still writing");
 
   // A stopped proposal stays stopped even if its original board revision returns.
   bind.records = () => [{ cid: "one", value: "Agenda", prov: { intent: { name: "propose", params: { revision: "a" } } } }];

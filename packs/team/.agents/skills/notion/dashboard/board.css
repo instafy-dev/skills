@@ -24,9 +24,26 @@ strong { color: #7f371e; font-weight: 600 }
 input, button { font: inherit; border: 1px solid #788d7e; border-radius: .55rem; padding: .65rem .9rem; min-height: 44px }
 input { width: 100%; margin: .4rem 0 .8rem; font-size: 1rem; color: inherit }
 button { cursor: pointer; background: #1d5c44; color: white; font-size: .94rem; font-weight: 600 }
-button:hover { background: #0e422f }
+button:enabled:hover { background: #0e422f }
 header button { background: transparent; color: inherit }
-header button:hover { color: white }
+header button:enabled:hover { color: white }
+button:disabled, form[aria-busy=true] button:enabled { background: #dce2da; color: #536157; border-color: #b6c1b6; cursor: not-allowed }
+form[aria-busy=true] button:enabled { cursor: progress }
+.jump { display: none }
+#send-note { scroll-margin-block-start: 1.5rem }
 :focus-visible { outline: 3px solid #a53d1d; outline-offset: 3px }
 output { margin-top: .5rem }
-@media (max-width: 44rem) { #board:not([hidden]) { grid-template-columns: 1fr } }
+@media (max-width: 44rem) {
+  main { padding-block-start: 1rem }
+  header { padding-bottom: .75rem }
+  h1 { margin-top: .35em }
+  #sync { margin-bottom: 0 }
+  #board:not([hidden]) { grid-template-columns: 1fr; gap: 1rem; margin-top: .5rem }
+  #board:has(form:not([hidden])) .jump {
+    display: inline-flex; align-items: center; justify-self: start; gap: .4rem; min-height: 44px;
+    color: #1d5c44; font-weight: 600; text-underline-offset: .2em
+  }
+  h2 { margin-bottom: .45rem }
+  h2:not(:first-child) { margin-top: 1.25rem }
+  li { padding-block: .6rem }
+}

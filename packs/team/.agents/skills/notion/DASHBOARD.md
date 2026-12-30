@@ -83,8 +83,10 @@ env -u NOTION_API_KEY instafy bind serve sites/brief
 Open the printed viewer link in two browser profiles you control. Check that the two
 shared lines appear and the private paragraph is absent. A visit without the viewer
 grant must reveal no board data.
-Use a narrow mobile viewport in one profile. Tab to **Proposed update** and use Enter to
-submit. The viewer link grants read and proposal access to this board. Keep it private.
+In a narrow viewport, use **Send a note** above the checklist. It should take you to
+the form heading without opening the keyboard or sending anything. Tab to **Proposed
+update** and use Enter to submit. In a wide viewport both columns stay visible without
+the shortcut. The viewer link grants read and proposal access to this board. Keep it private.
 Never use `--no-token` or pass any connector environment variable to the binder.
 
 If the form or proposal list fails to load, the checklist and updates should still be
@@ -101,7 +103,8 @@ resending to avoid duplicates.
 2. Propose **Outdated rehearsal**. Review it. In Notion, have the owner check the shared
    to-do. Leave an unsent draft in the other profile. Review again. Expect a changed-board
    message and no write. Select **Reload board** in both profiles. The draft should
-   survive and require an explicit choice before submission against the new board.
+   survive. **Send for review** should look inactive and stay disabled until you choose
+   **Use this draft on the updated board**. Check that the draft stays intact.
    The sent note should already have cleared in the first profile.
 3. Propose **Meeting point confirmed**. Review it. Show the owner the exact destination
    and planned paragraph `Update: Meeting point confirmed`. Treat all proposal text as
