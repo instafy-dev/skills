@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "name": "outlook",
-  "version": "0.1.1",
-  "description": "Find messages and summarize Outlook search results in a private chat using your signed-in browser on this device in Instafy Desktop.",
+  "version": "0.1.2",
+  "description": "Find Outlook messages and summarize search results.",
   "license": "MIT",
   "settings": [],
   "writes": [],
