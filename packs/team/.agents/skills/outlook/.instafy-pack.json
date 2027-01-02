@@ -1,18 +1,18 @@
 {
   "schema": 1,
   "name": "outlook",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Find messages and summarize Outlook search results in a private chat using your signed-in browser on this device in Instafy Desktop.",
   "license": "MIT",
   "settings": [],
   "writes": [],
   "capabilities": {"browser": "personal"},
   "connector": {
-    "name": "Outlook",
+    "name": "Outlook Mail",
     "icon": "mail",
     "category": "email",
     "keywords": ["email", "microsoft mail", "inbox", "hotmail"],
     "linkHosts": ["outlook.live.com", "outlook.office.com", "outlook.office365.com"],
-    "aliases": ["hotmail", "microsoft mail"]
+    "aliases": ["microsoft outlook", "my outlook", "outlook inbox", "outlook email", "outlook account", "hotmail", "microsoft mail"]
   }
 }
