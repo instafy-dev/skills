@@ -2,6 +2,7 @@
 name: outlook
 description: Check the signed-in Outlook mailbox in a private browser, find messages and summarize search results in private chat.
 routing_keywords: outlook mail, outlook inbox, outlook.live.com, outlook.office.com, outlook.office365.com
+routing_exclusions: weather outlook, economic outlook, market outlook, financial outlook
 ---
 
 # Outlook
