@@ -16,7 +16,7 @@ function accept(scene, tag) {
   return scene;
 }
 
-export function watchScene(onScene, onError, { refreshOnRecovery = false } = {}) {
+export function watchScene(onScene, onError, { refreshOnRecovery = false, onRecovery } = {}) {
   receive = onScene;
   let closed = false, previousError, pending, next;
   async function poll() {
@@ -28,14 +28,15 @@ export function watchScene(onScene, onError, { refreshOnRecovery = false } = {})
       // Keep the deadline through the body read, even after a successful status.
       pending = new AbortController();
       deadline = setTimeout(() => pending.abort(), 15000);
-      const response = await fetch('./scene.json', { cache: 'no-store', signal: pending.signal });
-      if (!response.ok) throw new Error('Can’t reach the layout. Reopen this preview if the machine stopped.');
+      const response = await fetch('./scene.json', { cache: 'no-store', signal: pending.signal }).catch(() => null);
+      if (!response?.ok) throw new Error('Can’t reach the layout. Retrying automatically. Reopen this preview if the machine stopped.');
       const scene = await response.json();
       if (closed || started !== writes) return;
       // An authored page can re-render to clear its offline state. Leave
       // unchanged editor drafts alone after a temporary loss of service.
       if (previousError && refreshOnRecovery) previous = undefined;
       accept(scene, response.headers.get('X-Spatial-Revision'));
+      if (previousError) onRecovery?.(previousError);
       previousError = undefined;
     } catch (error) {
       if (closed || started !== writes) return;

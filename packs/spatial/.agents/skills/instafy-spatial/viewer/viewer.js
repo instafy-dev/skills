@@ -301,7 +301,12 @@ function unavailable() {
   notify('3D preview unavailable. Reopen this layout in a browser with WebGL 2.', 'error');
 }
 
-const stop = watchScene(show, error => notify(error.message, 'error'));
+const stop = watchScene(show, error => notify(error.message, 'error'), {
+  onRecovery(message) {
+    // Applying a new scene may already have replaced this error with a draft warning.
+    if (byId('notice').textContent === message) notify('');
+  }
+});
 import('./stage.js').then(({ createStage }) => {
   stage = createStage(canvas, {
     select: choose, place: (x, z) => move({ x, z }), failed: unavailable, notify,

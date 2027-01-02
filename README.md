@@ -87,7 +87,7 @@ Rules:
 | --- | --- | --- |
 | [bookkeeping](./packs/bookkeeping/) | freefinance (books-at planned) | Austrian small-business books with FreeFinance as the system of record |
 | [spatial](./packs/spatial/) | instafy-spatial | Create interactive Spark websites, guided tours and editable room layouts from scans and Blender models |
-| [team](./packs/team/) | notion (slack, discord planned) | The tools a team talks and writes in, starting with Notion pages and databases |
+| [team](./packs/team/) | gmail, notion (slack, discord planned) | Gmail in a personal browser and Notion pages and databases |
 
 ## Using a skill with an interactive artifact
 

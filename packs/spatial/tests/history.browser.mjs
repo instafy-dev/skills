@@ -64,11 +64,13 @@ for (const engine of [webkit, chromium]) {
 
     await page.locator('#align').tap();
     await page.locator('#calibration input[name=floor]').fill('3');
+    await page.route('**/scene.json', route => route.abort(), { times: 1 });
+    await page.locator('#notice').getByText(/Retrying/).waitFor();
     restore();
     const latest = move(90);
     await page.locator('#calibration').waitFor({ state: 'hidden' });
     assert.equal(await page.locator('#angle').textContent(), '90°');
-    assert.match(await page.locator('#notice').textContent(), /layout changed/i);
+    assert.match(await page.locator('#notice').textContent(), /layout changed/i, 'recovery kept the draft warning');
     assert.deepEqual(load(dir), latest);
     await page.locator('#left').tap();
     await page.locator('#angle').getByText('105°').waitFor();
@@ -83,7 +85,10 @@ for (const engine of [webkit, chromium]) {
     const release = await holdPoll(t, page);
     // Keep the old response outstanding through the next successful read.
     await page.clock.fastForward(15000);
-    await (await page.waitForResponse('**/scene.json')).finished();
+    const notice = page.locator('#notice');
+    await notice.getByText(/timed out/).waitFor();
+    await notice.waitFor({ state: 'hidden' });
+    assert.equal(await notice.textContent(), '', 'recovery cleared the timeout before its timer');
     assert.equal(await field.inputValue(), '2');
     assert.equal(await field.isVisible(), true);
     restore();
