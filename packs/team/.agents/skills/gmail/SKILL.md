@@ -18,8 +18,9 @@ profile to get past a sign-in or a refusal.
    below and stop. Installing the guide says nothing about Google sign-in.
 2. For a requested Gmail task, reuse the matching private tab or open
    `mail.google.com` in Personal Browser. Without browser tools, request the
-   browser once with `browserLocation` set to `device`. Include only the HTTPS homepage of
-   `mail.google.com` and the general purpose in the task. Leave addresses,
+   browser once with `browserLocation` set to `device` and `skill` set to `gmail`.
+   Include only the HTTPS homepage of `mail.google.com` and the general
+   purpose in the task. Leave addresses,
    search terms and message text in the private chat.
 3. Check the visible account before searching. If the account is unclear,
    let the person choose it. If Google asks them to sign in, pause for them.

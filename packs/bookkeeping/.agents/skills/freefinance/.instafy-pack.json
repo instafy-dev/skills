@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "freefinance",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Read your FreeFinance books: bank lines, journals and incoming invoices. For companies in Austria.",
   "license": "MIT",
   "entry": "client.mjs",
@@ -11,5 +11,16 @@
     "FREEFINANCE_CLIENT_ID",
     "FREEFINANCE_API_BASE_URL"
   ],
-  "writes": ["Upload a document to FreeFinance for you to review"]
+  "writes": ["Upload a document to FreeFinance for you to review"],
+  "capabilities": {"api": true, "view": true},
+  "connector": {
+    "name": "FreeFinance",
+    "icon": "freefinance",
+    "category": "finance",
+    "order": 50,
+    "featured": true,
+    "region": "Austria",
+    "keywords": ["bookkeeping", "accounting", "buchhaltung", "invoices", "uva"],
+    "linkHosts": ["freefinance.at"]
+  }
 }

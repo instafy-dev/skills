@@ -1,11 +1,20 @@
 {
   "schema": 1,
   "name": "gmail",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Find and summarize Gmail threads and draft replies in private chat. Uses your Google sign-in in a private browser tab on this device in Instafy Desktop.",
   "license": "MIT",
   "settings": [],
   "writes": [
     "Mark an unread thread as read by opening it"
-  ]
+  ],
+  "capabilities": {"browser": "personal"},
+  "connector": {
+    "name": "Gmail",
+    "icon": "mail",
+    "category": "email",
+    "keywords": ["email", "google mail", "inbox"],
+    "linkHosts": ["mail.google.com"],
+    "aliases": ["google mail"]
+  }
 }

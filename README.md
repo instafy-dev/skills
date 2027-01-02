@@ -28,7 +28,9 @@ Rules:
 - `.instafy-pack.json` is the small file Studio's Connect list is made from: the name, the
   version, what the skill does in plain sentences of at most 200 characters together, the
   settings it asks for (the same names as in its table) and what it can change outside the
-  space. An empty list means none.
+  space. An empty list means none. The reviewed `connector` fields describe the Connect row.
+  `capabilities` describes personal browsing, API access and interactive views. These fields
+  grant no permissions. A personal browser guide should name its `skill` on browser requests.
   Instafy's `docs/Plugins.md` describes every line, and `node scripts/plugins.mjs check
   <skill folder>` in the `instafy-dev/instafy` repository says what is wrong with one.
 - Optional `routing_keywords` help the runtime suggest a skill. Prefer specific requests such
@@ -87,7 +89,7 @@ Rules:
 | --- | --- | --- |
 | [bookkeeping](./packs/bookkeeping/) | freefinance (books-at planned) | Austrian small-business books with FreeFinance as the system of record |
 | [spatial](./packs/spatial/) | instafy-spatial | Create interactive Spark websites, guided tours and editable room layouts from scans and Blender models |
-| [team](./packs/team/) | gmail, notion (slack, discord planned) | Gmail in a personal browser and Notion pages and databases |
+| [team](./packs/team/) | gmail, outlook, notion (slack, discord planned) | Gmail and Outlook in a personal browser and Notion pages and databases |
 
 ## Using a skill with an interactive artifact
 
