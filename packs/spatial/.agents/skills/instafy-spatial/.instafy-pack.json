@@ -1,10 +1,27 @@
 {
   "schema": 1,
   "name": "instafy-spatial",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "Turn scans and 3D models into interactive websites, guided tours or room layouts you can edit in chat.",
   "license": "MIT",
   "entry": "spatial.mjs",
   "settings": [],
-  "writes": []
+  "writes": [],
+  "capabilities": {"view": true},
+  "connector": {
+    "name": "Instafy Spatial",
+    "icon": "cube",
+    "category": "design",
+    "order": 70,
+    "keywords": ["room scan", "gaussian splat", "spz", "ply", "furniture", "layout", "3d", "spark", "guided tour", "exhibit"],
+    "offer": {
+      "phrases": [
+        "room scan", "scanned room", "scan of my room", "scan of a room",
+        "room i scanned", "scanned my room", "scanned my living room", "scan of my apartment",
+        "scanned my apartment", "gaussian splat", "gaussian splatting", "gaussian ply",
+        "try some furniture", "place furniture in my room"
+      ],
+      "extensions": ["spz", "splat"]
+    }
+  }
 }

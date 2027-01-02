@@ -1,10 +1,20 @@
 {
   "schema": 1,
   "name": "notion",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Search, read and add to your Notion workspace.",
   "license": "MIT",
   "entry": "notion.mjs",
   "settings": ["NOTION_API_KEY"],
-  "writes": ["Add text to a page", "Create a page"]
+  "writes": ["Add text to a page", "Create a page"],
+  "capabilities": {"api": true, "view": true},
+  "connector": {
+    "name": "Notion",
+    "icon": "notion",
+    "category": "docs",
+    "order": 20,
+    "featured": true,
+    "keywords": ["notes", "docs", "wiki", "database"],
+    "linkHosts": ["notion.so", "notion.com"]
+  }
 }

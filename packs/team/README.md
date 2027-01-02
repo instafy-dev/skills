@@ -8,6 +8,7 @@ workspace: every skill lives under `.agents/skills/<name>/`.
 | Skill | Status | What it does |
 | --- | --- | --- |
 | [gmail](./.agents/skills/gmail/) | Available | Find messages, summarize selected threads and draft replies in a private chat using the signed-in browser on this device. |
+| [outlook](./.agents/skills/outlook/) | Available | Search Outlook and summarize results in a private chat without opening messages. |
 | [notion](./.agents/skills/notion/) | Available | Connects a space to one Notion workspace through an internal integration. Searches and reads pages, page contents, databases and rows. The only writes are appending blocks to a page and creating a page, each after a confirmed dry run. Can set up one quiet daily check of a database. |
 | slack | Planned | Read channels and threads the app was invited to, post as the app after confirmation. |
 | discord | Planned | Read channels the bot can see, post after confirmation. |
@@ -21,10 +22,11 @@ order):
 /skills import https://github.com/instafy-dev/skills/tree/main/packs/team/.agents/skills --start
 ```
 
-For Gmail alone, use a private chat in Instafy Desktop.
+For Gmail or Outlook, choose one of these commands in a private chat in Instafy Desktop.
 
 ```text
 /skills import https://github.com/instafy-dev/skills/tree/main/packs/team/.agents/skills/gmail --start
+/skills import https://github.com/instafy-dev/skills/tree/main/packs/team/.agents/skills/outlook --start
 ```
 
 For Notion, use the following command.
