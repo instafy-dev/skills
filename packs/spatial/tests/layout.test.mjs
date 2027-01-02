@@ -275,6 +275,7 @@ test('viewer updates pass explicit actions and only viewer files to the installe
   run('create');
   const receipt = JSON.parse(fs.readFileSync(path.join(dir, '.template.json')));
   assert.equal(plan.versions.at(-1), receipt.version);
+  assert.ok(plan.versions.includes('3844bd43c341e7154520aed7e6edcc7f29a10b980551f69b72549214eaba7511'));
   assert.ok(plan.versions.includes('36529abf54819e9709b3e3e58213934ccdad61e6c050f17b1fb2759562b6ce87'));
   assert.ok(plan.versions.includes('dd1032612d8ec84f444b841cc9747f531b5436f2be55e1a7127f40b8327dd7b4'));
   for (const action of ['apply', 'recover']) {

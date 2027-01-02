@@ -27,6 +27,9 @@ For the room editor, ask “Open an editable room layout for me. I have a scan a
 2. The editor estimates an opening angle and the up direction from the scan when possible. Orbit with one finger and pinch to zoom. Choose **Align floor** to set the up axis, floor height and scale. The floor grid helps line up the scan.
 3. Pick the object, choose **Place** and tap the floor. Turn it in 15° steps or use exact values. Try “Rotate this another 30 degrees” in chat. For a model created in this space, try “Round the corners and make the legs dark green. Leave it where it is.” Keep the original GLB at the top level of the space with its editable Blender files. Spatial checks which copy you selected and keeps its placement when replacing the model.
 
+The editor retries interrupted layout checks automatically. When the connection returns,
+it clears the error and keeps your draft if the layout has not changed.
+
 The editor and new starter pages show soft contact shadows beneath supported models.
 Choose **View controls → Contact shadows** to hide them in the editor without changing
 the saved layout. The shadows assume a flat floor and can overlap scanned furniture.
